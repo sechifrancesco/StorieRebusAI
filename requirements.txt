@@ -1,0 +1,20 @@
+# SDK ufficiale di Google Gemini
+google-genai>=1.0.0
+
+# Gestione sicura della chiave API da file .env
+python-dotenv>=1.0.0
+
+# Elaborazione immagini (foto utente e figurine di Pablo)
+Pillow>=10.0.0
+
+# Output strutturato (usato da Pablo per estrarre i nomi comuni in JSON)
+pydantic>=2.0.0
+
+# Output narrativo elegante e colorato nel terminale
+rich>=13.7.0
+
+# Generazione PDF stampabile (100% puro Python, ottimo su Windows)
+reportlab>=4.2.0
+
+# Download leggero delle icone pronte in modalità veloce (OpenMoji/Twemoji)
+httpx>=0.27.0
