@@ -1,17 +1,17 @@
 """
-Orchestratore principale (`main.py`).
+Main orchestrator (`main.py`).
 
-Coordina i tre agenti Gemini su una fotografia fornita dall'utente:
-  1. Gianni -> osserva la foto e inventa una favola stile Gianni Rodari (max 200 parole)
-  2. Wilson -> traduce la favola in inglese
-  3. Pablo  -> sostituisce i nomi comuni di oggetti con piccole immagini e crea HTML + PDF
+Coordinates the three Gemini agents starting from a user-provided photograph:
+  1. Gianni -> observes the photo and invents a Gianni Rodari-style fairy tale (max 200 words)
+  2. Wilson -> translates the fairy tale into English
+  3. Pablo  -> replaces common object nouns with small icons and builds HTML + PDF
 
-Esempi d'uso:
+Usage examples:
   python main.py input_test/immagine_test.jpeg
   python main.py input_test/immagine_test.jpeg --immagini ai
   python main.py input_test/immagine_test.jpeg --lingua-libro it
 
-Per una dimostrazione offline (senza API key), vedi invece `demo.py`.
+For an offline demonstration (no API key required), see `demo.py` instead.
 """
 
 from __future__ import annotations
@@ -22,29 +22,32 @@ from pathlib import Path
 
 from rich.panel import Panel
 
-from agents import AgenteGianni, AgentePablo, AgenteWilson, console, crea_client_gemini
-from utils.i18n import configura_lingua_da_cli, imposta_lingua, lingue_disponibili, t
+from agents import GianniAgent, PabloAgent, WilsonAgent, console, create_gemini_client
+from utils.i18n import available_languages, configure_language_from_cli, set_language, t
 
 
-def analizza_argomenti() -> argparse.Namespace:
-    lingua_iniziale = configura_lingua_da_cli()
-    lingue = list(lingue_disponibili())
+def parse_arguments() -> argparse.Namespace:
+    initial_language = configure_language_from_cli()
+    languages = list(available_languages())
 
     parser = argparse.ArgumentParser(
         description=t("cli_description")
     )
     parser.add_argument(
-        "foto",
+        "photo",
+        metavar="foto",
         help=t("foto_help"),
     )
     parser.add_argument(
         "--immagini",
+        dest="images",
         choices=["icone", "ai"],
         default="icone",
         help=t("immagini_help"),
     )
     parser.add_argument(
         "--lingua-libro",
+        dest="book_language",
         choices=["bilingue", "it", "en"],
         default="bilingue",
         help=t("libro_help"),
@@ -56,26 +59,27 @@ def analizza_argomenti() -> argparse.Namespace:
     )
     parser.add_argument(
         "--veloce",
+        dest="fast",
         action="store_true",
         help=t("veloce_help"),
     )
     parser.add_argument(
         "--lang",
         type=str.lower,
-        choices=lingue,
+        choices=languages,
         default=None,
-        help=t("lang_help", langs=", ".join(lingue)),
+        help=t("lang_help", langs=", ".join(languages)),
     )
     args = parser.parse_args()
-    imposta_lingua(args.lang or lingua_iniziale)
+    set_language(args.lang or initial_language)
     return args
 
 
 def main() -> int:
-    args = analizza_argomenti()
-    percorso_foto = Path(args.foto)
-    cartella_output = Path(args.output)
-    pausa = 0.0 if args.veloce else 0.45
+    args = parse_arguments()
+    photo_path = Path(args.photo)
+    output_dir = Path(args.output)
+    pause = 0.0 if args.fast else 0.45
 
     console.print(
         Panel(
@@ -87,46 +91,46 @@ def main() -> int:
     )
 
     try:
-        client = crea_client_gemini()
+        client = create_gemini_client()
     except RuntimeError as err:
         console.print(Panel(str(err), title=t("config_required"), border_style="red"))
         return 1
 
-    # Creazione e presentazione dei 3 agenti
-    gianni = AgenteGianni(client=client, pausa_narrativa=pausa)
-    wilson = AgenteWilson(client=client, pausa_narrativa=pausa)
-    pablo = AgentePablo(client=client, modalita_immagini=args.immagini, pausa_narrativa=pausa)
+    # Create and introduce the 3 agents
+    gianni = GianniAgent(client=client, narrative_pause=pause)
+    wilson = WilsonAgent(client=client, narrative_pause=pause)
+    pablo = PabloAgent(client=client, image_mode=args.images, narrative_pause=pause)
 
     console.print(f"\n[bold]{t('intro')}[/bold]")
-    gianni.presentati()
-    wilson.presentati()
-    pablo.presentati()
+    gianni.introduce()
+    wilson.introduce()
+    pablo.introduce()
 
-    # 1. Gianni inventa la favola in stile Rodari dalla foto
-    storia_it = gianni.scrivi_storia(percorso_foto, max_parole=200)
+    # 1. Gianni invents a Rodari-style fairy tale from the photo
+    story_it = gianni.write_story(photo_path, max_words=200)
 
-    # 2. Wilson traduce la favola in inglese
-    storia_en = wilson.traduci_in_inglese(storia_it)
+    # 2. Wilson translates the fairy tale into English
+    story_en = wilson.translate_to_english(story_it)
 
-    # 3. Pablo sostituisce i nomi comuni di oggetti con figurine e crea HTML + PDF
-    sezioni = []
-    if args.lingua_libro in ("bilingue", "it"):
-        sezioni.append((t("italian_version"), storia_it))
-    if args.lingua_libro in ("bilingue", "en"):
-        sezioni.append((t("english_version"), storia_en))
+    # 3. Pablo replaces common object nouns with illustrations and builds HTML + PDF
+    sections = []
+    if args.book_language in ("bilingue", "it"):
+        sections.append((t("italian_version"), story_it))
+    if args.book_language in ("bilingue", "en"):
+        sections.append((t("english_version"), story_en))
 
-    percorso_html, percorso_pdf = pablo.crea_libro_illustrato(
-        storie=sezioni,
-        cartella_output=cartella_output,
-        percorso_foto=percorso_foto,
+    html_path, pdf_path = pablo.create_illustrated_book(
+        stories=sections,
+        output_dir=output_dir,
+        photo_path=photo_path,
     )
 
     console.print()
     console.print(
         Panel(
             f"[bold green]{t('completed')}[/bold green]\n\n"
-            f"• {t('pdf_path')} : [bold]{percorso_pdf.resolve()}[/bold]\n"
-            f"• {t('html_path')} : [bold]{percorso_html.resolve()}[/bold]",
+            f"• {t('pdf_path')} : [bold]{pdf_path.resolve()}[/bold]\n"
+            f"• {t('html_path')} : [bold]{html_path.resolve()}[/bold]",
             title=t("end_story"),
             border_style="green",
             expand=False,

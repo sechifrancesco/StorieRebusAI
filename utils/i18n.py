@@ -1,16 +1,16 @@
 """
-Sistema di localizzazione (i18n) basato su cataloghi JSON esterni (`locales/*.json`)
-con rilevamento automatico multipiattaforma della lingua del sistema operativo.
+Localization (i18n) system based on external JSON catalogs (`locales/*.json`)
+with cross-platform automatic operating system language detection.
 
-Ordine di precedenza per la scelta della lingua dell'interfaccia:
-  1. Argomento CLI esplicito (`--lang it` / `--lang en`)
-  2. Variabile d'ambiente `APP_LANG` (anche da file `.env`)
-  3. Lingua del sistema operativo:
-     - variabili POSIX (`LC_ALL`, `LC_MESSAGES`, `LANG`, `LANGUAGE`)
-     - API nativa Windows (`GetUserDefaultLocaleName`) su Win32
-     - `locale.getlocale()` (multipiattaforma)
-     - preferenze macOS (`AppleLanguages`) su Darwin come ultimo tentativo
-  4. Lingua di fallback predefinita (`"it"`)
+Precedence order for selecting the UI language:
+  1. Explicit CLI argument (`--lang it` / `--lang en`)
+  2. `APP_LANG` environment variable (also supported via `.env`)
+  3. Operating system language:
+     - POSIX variables (`LC_ALL`, `LC_MESSAGES`, `LANG`, `LANGUAGE`)
+     - Native Windows API (`GetUserDefaultLocaleName`) on Win32
+     - `locale.getlocale()` (cross-platform)
+     - macOS preferences (`AppleLanguages`) on Darwin as a last resort
+  4. Default fallback language (`"it"`)
 """
 
 from __future__ import annotations
@@ -30,11 +30,11 @@ from typing import Collection, Dict, List, Mapping, Optional, Sequence, Tuple
 from dotenv import load_dotenv
 
 
-LINGUA_DEFAULT = "it"
+DEFAULT_LANGUAGE = "it"
 LOCALES_DIR = Path(__file__).resolve().parent.parent / "locales"
 
-# Mappa di supporto per i nomi estesi restituiti talvolta da locale.getlocale() su Windows CRT
-_NOMI_LINGUA_OS: Dict[str, str] = {
+# Fallback mapping for full English language names sometimes returned by locale.getlocale() on Windows CRT
+_OS_LANGUAGE_NAMES: Dict[str, str] = {
     "italian": "it",
     "english": "en",
     "french": "fr",
@@ -49,81 +49,81 @@ _NOMI_LINGUA_OS: Dict[str, str] = {
     "korean": "ko",
 }
 
-_LINGUA_ATTIVA: ContextVar[str] = ContextVar("storierebus_lingua", default=LINGUA_DEFAULT)
+_ACTIVE_LANGUAGE: ContextVar[str] = ContextVar("storierebus_language", default=DEFAULT_LANGUAGE)
 
 
-def normalizza_codice_lingua(valore: Optional[str]) -> Optional[str]:
+def normalize_language_code(value: Optional[str]) -> Optional[str]:
     """
-    Normalizza un identificativo di lingua o locale nel codice ISO 639-1 a 2 lettere.
+    Normalize a language or locale identifier to a 2-letter ISO 639-1 code.
 
-    Esempi:
-      - 'it_IT.UTF-8'      -> 'it'
-      - 'en-US'            -> 'en'
-      - 'Italian_Italy'    -> 'it'
+    Examples:
+      - 'it_IT.UTF-8'           -> 'it'
+      - 'en-US'                 -> 'en'
+      - 'Italian_Italy'         -> 'it'
       - 'English_United States' -> 'en'
-      - 'C' / 'POSIX' / '' -> None
+      - 'C' / 'POSIX' / ''      -> None
     """
-    if not valore:
+    if not value:
         return None
 
-    pulito = valore.strip()
-    if not pulito:
+    cleaned = value.strip()
+    if not cleaned:
         return None
 
-    # Rimuove encoding (.UTF-8) e modificatori (@euro)
-    pulito = pulito.split(".", 1)[0].split("@", 1)[0].strip()
-    if not pulito or pulito.upper() in ("C", "POSIX"):
+    # Strip encoding (.UTF-8) and modifiers (@euro)
+    cleaned = cleaned.split(".", 1)[0].split("@", 1)[0].strip()
+    if not cleaned or cleaned.upper() in ("C", "POSIX"):
         return None
 
-    primo_token = re.split(r"[-_]", pulito, maxsplit=1)[0].strip().lower()
-    if not primo_token:
+    first_token = re.split(r"[-_]", cleaned, maxsplit=1)[0].strip().lower()
+    if not first_token:
         return None
 
-    if primo_token in _NOMI_LINGUA_OS:
-        return _NOMI_LINGUA_OS[primo_token]
+    if first_token in _OS_LANGUAGE_NAMES:
+        return _OS_LANGUAGE_NAMES[first_token]
 
-    if len(primo_token) == 2 and primo_token.isalpha():
-        return primo_token
+    if len(first_token) == 2 and first_token.isalpha():
+        return first_token
 
     return None
 
 
-def _locale_nativo_windows() -> Optional[str]:
-    """Interroga l'API Win32 GetUserDefaultLocaleName (es. 'it-IT', 'en-US')."""
+def _get_windows_native_locale() -> Optional[str]:
+    """Query the Win32 GetUserDefaultLocaleName API (e.g. 'it-IT', 'en-US')."""
     if sys.platform != "win32":
         return None
     try:
-        # LOCALE_NAME_MAX_LENGTH in winnls.h vale 85
+        # LOCALE_NAME_MAX_LENGTH in winnls.h is 85
         buffer = ctypes.create_unicode_buffer(85)
-        kernel32 = getattr(ctypes, "windll", None)
-        if kernel32 is None:
+        windll = getattr(ctypes, "windll", None)
+        if windll is None:
             return None
-        lunghezza = kernel32.kernel32.GetUserDefaultLocaleName(buffer, len(buffer))
-        if lunghezza > 0 and buffer.value:
+        length = windll.kernel32.GetUserDefaultLocaleName(buffer, len(buffer))
+        if length > 0 and buffer.value:
             return buffer.value
     except Exception:
         return None
     return None
 
 
-def _lingue_native_macos() -> List[str]:
-    """Legge le lingue preferite di macOS tramite `defaults` se le variabili POSIX sono assenti."""
+def _get_macos_native_languages() -> List[str]:
+    """Read macOS preferred languages via `defaults` when POSIX variables are absent."""
     if sys.platform != "darwin":
         return []
     try:
-        risultato = subprocess.run(
+        result = subprocess.run(
             ["defaults", "read", "-g", "AppleLanguages"],
             capture_output=True,
             text=True,
             timeout=0.5,
             check=False,
         )
-        if risultato.returncode == 0 and risultato.stdout:
+        if result.returncode == 0 and result.stdout:
             return [
                 g1 or g2
                 for g1, g2 in re.findall(
                     r'"([^"]+)"|([A-Za-z]{2,}(?:[-_][A-Za-z0-9]+)*)',
-                    risultato.stdout,
+                    result.stdout,
                 )
                 if g1 or g2
             ]
@@ -132,184 +132,184 @@ def _lingue_native_macos() -> List[str]:
     return []
 
 
-def _candidati_lingua_sistema(env: Mapping[str, str]) -> List[str]:
-    """Raccoglie in ordine di priorità i possibili tag di lingua dall'ambiente e dall'OS."""
-    candidati: List[str] = []
+def _collect_system_language_candidates(env: Mapping[str, str]) -> List[str]:
+    """Collect candidate language tags from the environment and OS in priority order."""
+    candidates: List[str] = []
 
-    # 1. Variabile dedicata del progetto
+    # 1. Project-specific override variable
     app_lang = env.get("APP_LANG")
     if app_lang:
-        candidati.append(app_lang)
+        candidates.append(app_lang)
 
-    # 2. Variabili POSIX standard (rispettate anche su Git Bash / WSL / macOS / Linux / CI)
-    for var in ("LC_ALL", "LC_MESSAGES", "LANG"):
-        val = env.get(var)
-        if val:
-            candidati.append(val)
+    # 2. Standard POSIX variables (also respected on Git Bash / WSL / macOS / Linux / CI)
+    for env_var in ("LC_ALL", "LC_MESSAGES", "LANG"):
+        env_value = env.get(env_var)
+        if env_value:
+            candidates.append(env_value)
 
     language_list = env.get("LANGUAGE")
     if language_list:
-        candidati.extend(parte for parte in language_list.split(":") if parte.strip())
+        candidates.extend(part for part in language_list.split(":") if part.strip())
 
-    # 3. API nativa Windows (restituisce tag BCP-47 come 'it-IT' o 'en-US')
-    win_locale = _locale_nativo_windows()
+    # 3. Native Windows API (returns BCP-47 tags such as 'it-IT' or 'en-US')
+    win_locale = _get_windows_native_locale()
     if win_locale:
-        candidati.append(win_locale)
+        candidates.append(win_locale)
 
-    # 4. Modulo standard `locale` (multipiattaforma)
+    # 4. Standard `locale` module (cross-platform)
     try:
         loc, _ = locale.getlocale()
         if loc:
-            candidati.append(loc)
+            candidates.append(loc)
     except Exception:
         pass
 
-    # 5. Fallback macOS per processi lanciati fuori da shell POSIX (es. Finder/IDE)
-    if sys.platform == "darwin" and not any(normalizza_codice_lingua(c) for c in candidati):
-        candidati.extend(_lingue_native_macos())
+    # 5. macOS fallback for processes launched outside a POSIX shell (e.g. Finder/IDE)
+    if sys.platform == "darwin" and not any(normalize_language_code(c) for c in candidates):
+        candidates.extend(_get_macos_native_languages())
 
-    return candidati
+    return candidates
 
 
-class Traduttore:
-    """Gestisce il caricamento dei cataloghi JSON e la risoluzione delle traduzioni."""
+class Translator:
+    """Manages loading JSON catalogs and resolving localized strings."""
 
     def __init__(
         self,
-        cartella_locales: Path = LOCALES_DIR,
-        lingua_default: str = LINGUA_DEFAULT,
+        locales_dir: Path = LOCALES_DIR,
+        default_language: str = DEFAULT_LANGUAGE,
     ) -> None:
-        self.cartella_locales = Path(cartella_locales)
-        self.lingua_default = lingua_default
+        self.locales_dir = Path(locales_dir)
+        self.default_language = default_language
         self._cache: Dict[str, Dict[str, str]] = {}
 
-    def lingue_disponibili(self) -> Tuple[str, ...]:
-        """Restituisce in ordine alfabetico i codici lingua disponibili nella cartella locales."""
-        if not self.cartella_locales.exists():
-            return (self.lingua_default,)
-        codici = sorted(p.stem.lower() for p in self.cartella_locales.glob("*.json") if p.is_file())
-        return tuple(codici) if codici else (self.lingua_default,)
+    def available_languages(self) -> Tuple[str, ...]:
+        """Return sorted language codes available in the locales directory."""
+        if not self.locales_dir.exists():
+            return (self.default_language,)
+        codes = sorted(p.stem.lower() for p in self.locales_dir.glob("*.json") if p.is_file())
+        return tuple(codes) if codes else (self.default_language,)
 
-    def carica_catalogo(self, lingua: str) -> Dict[str, str]:
-        """Carica e memorizza in cache il dizionario JSON per la lingua richiesta."""
-        codice = normalizza_codice_lingua(lingua) or self.lingua_default
-        if codice not in self._cache:
-            percorso = self.cartella_locales / f"{codice}.json"
-            if percorso.exists():
-                dati = json.loads(percorso.read_text(encoding="utf-8"))
-                self._cache[codice] = {str(k): str(v) for k, v in dati.items()}
+    def load_catalog(self, language: str) -> Dict[str, str]:
+        """Load and cache the JSON dictionary for the requested language."""
+        code = normalize_language_code(language) or self.default_language
+        if code not in self._cache:
+            path = self.locales_dir / f"{code}.json"
+            if path.exists():
+                data = json.loads(path.read_text(encoding="utf-8"))
+                self._cache[code] = {str(k): str(v) for k, v in data.items()}
             else:
-                self._cache[codice] = {}
-        return self._cache[codice]
+                self._cache[code] = {}
+        return self._cache[code]
 
-    def traduci(self, chiave: str, lingua: str, **valori: object) -> str:
-        """Restituisce la stringa tradotta con fallback su `lingua_default` e poi sulla chiave."""
-        catalogo = self.carica_catalogo(lingua)
-        testo = catalogo.get(chiave)
-        if testo is None:
-            testo = self.carica_catalogo(self.lingua_default).get(chiave, chiave)
-        return testo.format(**valori) if valori else testo
+    def translate(self, key: str, language: str, **values: object) -> str:
+        """Return the translated string, falling back to `default_language` and then `key`."""
+        catalog = self.load_catalog(language)
+        text = catalog.get(key)
+        if text is None:
+            text = self.load_catalog(self.default_language).get(key, key)
+        return text.format(**values) if values else text
 
-    def risolvi_lingua(
+    def resolve_language(
         self,
-        lingua_cli: Optional[str] = None,
+        cli_language: Optional[str] = None,
         env: Optional[Mapping[str, str]] = None,
     ) -> str:
         """
-        Determina la lingua finale tra: CLI > APP_LANG > OS locale > lingua_default.
+        Determine the final language using: CLI > APP_LANG > OS locale > default_language.
         """
-        disponibili = self.lingue_disponibili()
+        available = self.available_languages()
 
-        # 1. Scelta esplicita da CLI
-        codice_cli = normalizza_codice_lingua(lingua_cli)
-        if codice_cli and codice_cli in disponibili:
-            return codice_cli
+        # 1. Explicit CLI selection
+        cli_code = normalize_language_code(cli_language)
+        if cli_code and cli_code in available:
+            return cli_code
 
-        # 2-3. Ambiente e sistema operativo
-        ambiente = os.environ if env is None else env
-        for candidato in _candidati_lingua_sistema(ambiente):
-            codice = normalizza_codice_lingua(candidato)
-            if codice and codice in disponibili:
-                return codice
+        # 2-3. Environment and operating system
+        environment = os.environ if env is None else env
+        for candidate in _collect_system_language_candidates(environment):
+            code = normalize_language_code(candidate)
+            if code and code in available:
+                return code
 
-        # 4. Fallback predefinito
-        if self.lingua_default in disponibili:
-            return self.lingua_default
-        return disponibili[0]
-
-
-_TRADUTTORE = Traduttore()
+        # 4. Default fallback
+        if self.default_language in available:
+            return self.default_language
+        return available[0]
 
 
-def lingue_disponibili() -> Tuple[str, ...]:
-    """Elenco ordinato delle lingue disponibili in `locales/*.json`."""
-    return _TRADUTTORE.lingue_disponibili()
+_TRANSLATOR = Translator()
 
 
-def rileva_lingua_sistema(
-    disponibili: Optional[Collection[str]] = None,
+def available_languages() -> Tuple[str, ...]:
+    """Return the sorted list of languages available in `locales/*.json`."""
+    return _TRANSLATOR.available_languages()
+
+
+def detect_system_language(
+    available: Optional[Collection[str]] = None,
     env: Optional[Mapping[str, str]] = None,
 ) -> str:
-    """Rileva la lingua del sistema operativo e la mappa su una lingua supportata."""
-    supportate = tuple(disponibili) if disponibili is not None else lingue_disponibili()
-    ambiente = os.environ if env is None else env
-    for candidato in _candidati_lingua_sistema(ambiente):
-        codice = normalizza_codice_lingua(candidato)
-        if codice and codice in supportate:
-            return codice
-    return LINGUA_DEFAULT if LINGUA_DEFAULT in supportate else supportate[0]
+    """Detect the operating system language and map it to a supported language."""
+    supported = tuple(available) if available is not None else available_languages()
+    environment = os.environ if env is None else env
+    for candidate in _collect_system_language_candidates(environment):
+        code = normalize_language_code(candidate)
+        if code and code in supported:
+            return code
+    return DEFAULT_LANGUAGE if DEFAULT_LANGUAGE in supported else supported[0]
 
 
-def risolvi_lingua(
-    lingua_cli: Optional[str] = None,
+def resolve_language(
+    cli_language: Optional[str] = None,
     env: Optional[Mapping[str, str]] = None,
 ) -> str:
-    """Risolve la lingua seguendo la precedenza CLI > APP_LANG > OS > default."""
-    return _TRADUTTORE.risolvi_lingua(lingua_cli=lingua_cli, env=env)
+    """Resolve the active language following CLI > APP_LANG > OS > default precedence."""
+    return _TRANSLATOR.resolve_language(cli_language=cli_language, env=env)
 
 
-def ottieni_lingua() -> str:
-    """Restituisce la lingua attiva nel contesto corrente."""
-    return _LINGUA_ATTIVA.get()
+def get_language() -> str:
+    """Return the active language in the current context."""
+    return _ACTIVE_LANGUAGE.get()
 
 
-def imposta_lingua(lingua: Optional[str]) -> str:
+def set_language(language: Optional[str]) -> str:
     """
-    Imposta la lingua attiva nel contesto corrente.
-    Se `lingua` è None, rileva automaticamente la lingua dal sistema.
+    Set the active language in the current context.
+    If `language` is None, automatically detect the language from the system.
     """
-    disponibili = lingue_disponibili()
-    if lingua is None:
-        scelta = risolvi_lingua()
+    available = available_languages()
+    if language is None:
+        selected = resolve_language()
     else:
-        codice = normalizza_codice_lingua(lingua)
-        scelta = codice if codice in disponibili else LINGUA_DEFAULT
-    _LINGUA_ATTIVA.set(scelta)
-    return scelta
+        code = normalize_language_code(language)
+        selected = code if code in available else DEFAULT_LANGUAGE
+    _ACTIVE_LANGUAGE.set(selected)
+    return selected
 
 
-def configura_lingua_da_cli(argv: Optional[Sequence[str]] = None) -> str:
+def configure_language_from_cli(argv: Optional[Sequence[str]] = None) -> str:
     """
-    Pre-analizza `--lang` dagli argomenti CLI (senza gestire `--help`),
-    carica eventuale `APP_LANG` da `.env`, risolve la lingua e la attiva subito
-    così da localizzare anche i messaggi di `argparse`.
+    Pre-parse `--lang` from CLI arguments (without handling `--help`),
+    load optional `APP_LANG` from `.env`, resolve the language, and activate it
+    immediately so `argparse` help messages are localized too.
     """
     load_dotenv()
 
     pre_parser = argparse.ArgumentParser(add_help=False)
     pre_parser.add_argument("--lang", default=None)
-    args_parziali, _ = pre_parser.parse_known_args(
+    partial_args, _ = pre_parser.parse_known_args(
         sys.argv[1:] if argv is None else list(argv)
     )
-    lingua = risolvi_lingua(lingua_cli=args_parziali.lang)
-    return imposta_lingua(lingua)
+    language = resolve_language(cli_language=partial_args.lang)
+    return set_language(language)
 
 
-def t(chiave: str, **valori: object) -> str:
-    """Traduce `chiave` nella lingua attiva corrente."""
-    return _TRADUTTORE.traduci(chiave, ottieni_lingua(), **valori)
+def t(key: str, **values: object) -> str:
+    """Translate `key` into the currently active language."""
+    return _TRANSLATOR.translate(key, get_language(), **values)
 
 
-def t_per_lingua(chiave: str, lingua: str, **valori: object) -> str:
-    """Traduce `chiave` esplicitamente nella lingua indicata (es. per singola sezione libro)."""
-    return _TRADUTTORE.traduci(chiave, lingua, **valori)
+def t_for_language(key: str, language: str, **values: object) -> str:
+    """Translate `key` explicitly into the given language (e.g. per book section)."""
+    return _TRANSLATOR.translate(key, language, **values)

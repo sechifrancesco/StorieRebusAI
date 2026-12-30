@@ -1,4 +1,4 @@
-"""Test di integrità dei cataloghi JSON e del rilevamento lingua multipiattaforma."""
+"""Integrity tests for JSON locale catalogs and cross-platform language detection."""
 
 from __future__ import annotations
 
@@ -10,49 +10,49 @@ import unittest
 from unittest import mock
 
 from utils import i18n
-from utils.pdf_builder import SezioneLibro, VoceGlossario, costruisci_libro_html_e_pdf
+from utils.pdf_builder import BookSection, build_html_and_pdf_book
 
 
-def _estrai_placeholder(testo: str) -> set[str]:
+def _extract_placeholders(text: str) -> set[str]:
     return {
-        campo
-        for _, campo, _, _ in Formatter().parse(testo)
-        if campo is not None
+        field
+        for _, field, _, _ in Formatter().parse(text)
+        if field is not None
     }
 
 
-class TestCataloghiJson(unittest.TestCase):
-    def test_tutti_i_cataloghi_hanno_le_stesse_chiavi_e_placeholder(self) -> None:
-        file_locales = sorted(i18n.LOCALES_DIR.glob("*.json"))
-        self.assertGreaterEqual(len(file_locales), 2, "Attesi almeno it.json e en.json")
+class TestJsonCatalogs(unittest.TestCase):
+    def test_all_catalogs_share_same_keys_and_placeholders(self) -> None:
+        locale_files = sorted(i18n.LOCALES_DIR.glob("*.json"))
+        self.assertGreaterEqual(len(locale_files), 2, "Expected at least it.json and en.json")
 
-        cataloghi = {
-            p.stem: json.loads(p.read_text(encoding="utf-8"))
-            for p in file_locales
+        catalogs = {
+            path.stem: json.loads(path.read_text(encoding="utf-8"))
+            for path in locale_files
         }
-        self.assertIn("it", cataloghi)
-        self.assertIn("en", cataloghi)
+        self.assertIn("it", catalogs)
+        self.assertIn("en", catalogs)
 
-        riferimento = cataloghi["it"]
-        for codice, dati in cataloghi.items():
+        reference = catalogs["it"]
+        for code, data in catalogs.items():
             self.assertEqual(
-                set(dati.keys()),
-                set(riferimento.keys()),
-                f"Chiavi disallineate tra 'it' e '{codice}'",
+                set(data.keys()),
+                set(reference.keys()),
+                f"Mismatched keys between 'it' and '{code}'",
             )
-            for chiave, valore in dati.items():
-                self.assertIsInstance(valore, str)
-                self.assertTrue(valore.strip(), f"Valore vuoto per {codice}.{chiave}")
+            for key, value in data.items():
+                self.assertIsInstance(value, str)
+                self.assertTrue(value.strip(), f"Empty value for {code}.{key}")
                 self.assertEqual(
-                    _estrai_placeholder(valore),
-                    _estrai_placeholder(riferimento[chiave]),
-                    f"Placeholder diversi per '{chiave}' in '{codice}'",
+                    _extract_placeholders(value),
+                    _extract_placeholders(reference[key]),
+                    f"Mismatched placeholders for '{key}' in '{code}'",
                 )
 
 
-class TestRilevamentoLingua(unittest.TestCase):
-    def test_normalizza_codice_lingua(self) -> None:
-        casi = {
+class TestLanguageDetection(unittest.TestCase):
+    def test_normalize_language_code(self) -> None:
+        cases = {
             "it": "it",
             "IT": "it",
             "it_IT.UTF-8": "it",
@@ -66,97 +66,97 @@ class TestRilevamentoLingua(unittest.TestCase):
             "": None,
             None: None,
         }
-        for ingresso, atteso in casi.items():
-            with self.subTest(ingresso=ingresso):
-                self.assertEqual(i18n.normalizza_codice_lingua(ingresso), atteso)
+        for raw_value, expected in cases.items():
+            with self.subTest(raw_value=raw_value):
+                self.assertEqual(i18n.normalize_language_code(raw_value), expected)
 
-    def test_precedenza_cli_su_env_e_os(self) -> None:
+    def test_cli_precedence_over_env_and_os(self) -> None:
         env = {"APP_LANG": "it", "LC_ALL": "it_IT.UTF-8"}
-        self.assertEqual(i18n.risolvi_lingua(lingua_cli="EN", env=env), "en")
+        self.assertEqual(i18n.resolve_language(cli_language="EN", env=env), "en")
 
-    def test_precedenza_app_lang_su_posix(self) -> None:
+    def test_app_lang_precedence_over_posix(self) -> None:
         env = {"APP_LANG": "en", "LC_ALL": "it_IT.UTF-8", "LANG": "it_IT.UTF-8"}
-        self.assertEqual(i18n.risolvi_lingua(env=env), "en")
+        self.assertEqual(i18n.resolve_language(env=env), "en")
 
-    def test_variabile_language_con_lista_di_fallback(self) -> None:
+    def test_language_env_fallback_list(self) -> None:
         env = {"LANGUAGE": "fr_FR:de_DE:en_GB:it_IT"}
-        self.assertEqual(i18n.risolvi_lingua(env=env), "en")
+        self.assertEqual(i18n.resolve_language(env=env), "en")
 
-    def test_rilevamento_windows_nativo(self) -> None:
+    def test_windows_native_locale_detection(self) -> None:
         with (
-            mock.patch.object(i18n, "_locale_nativo_windows", return_value="en-US"),
+            mock.patch.object(i18n, "_get_windows_native_locale", return_value="en-US"),
             mock.patch("locale.getlocale", return_value=(None, None)),
         ):
-            self.assertEqual(i18n.risolvi_lingua(env={}), "en")
+            self.assertEqual(i18n.resolve_language(env={}), "en")
 
-    def test_rilevamento_locale_getlocale_windows_crt(self) -> None:
+    def test_windows_crt_getlocale_detection(self) -> None:
         with (
-            mock.patch.object(i18n, "_locale_nativo_windows", return_value=None),
+            mock.patch.object(i18n, "_get_windows_native_locale", return_value=None),
             mock.patch("locale.getlocale", return_value=("English_United States", "1252")),
         ):
-            self.assertEqual(i18n.risolvi_lingua(env={}), "en")
+            self.assertEqual(i18n.resolve_language(env={}), "en")
 
-    def test_rilevamento_macos_apple_languages(self) -> None:
+    def test_macos_apple_languages_detection(self) -> None:
         with (
             mock.patch.object(i18n.sys, "platform", "darwin"),
-            mock.patch.object(i18n, "_locale_nativo_windows", return_value=None),
+            mock.patch.object(i18n, "_get_windows_native_locale", return_value=None),
             mock.patch("locale.getlocale", return_value=(None, None)),
-            mock.patch.object(i18n, "_lingue_native_macos", return_value=["ja-JP", "en-US"]),
+            mock.patch.object(i18n, "_get_macos_native_languages", return_value=["ja-JP", "en-US"]),
         ):
-            self.assertEqual(i18n.risolvi_lingua(env={"LANG": "C"}), "en")
+            self.assertEqual(i18n.resolve_language(env={"LANG": "C"}), "en")
 
-    def test_fallback_su_default_se_lingua_non_supportata(self) -> None:
+    def test_fallback_to_default_for_unsupported_language(self) -> None:
         with (
-            mock.patch.object(i18n, "_locale_nativo_windows", return_value="ja-JP"),
+            mock.patch.object(i18n, "_get_windows_native_locale", return_value="ja-JP"),
             mock.patch("locale.getlocale", return_value=("Japanese_Japan", "932")),
         ):
-            self.assertEqual(i18n.risolvi_lingua(env={"LANG": "fr_FR.UTF-8"}), "it")
+            self.assertEqual(i18n.resolve_language(env={"LANG": "fr_FR.UTF-8"}), "it")
 
-    def test_t_e_t_per_lingua(self) -> None:
-        i18n.imposta_lingua("en")
+    def test_translate_and_translate_for_language(self) -> None:
+        i18n.set_language("en")
         self.assertEqual(i18n.t("picture_glossary"), "Picture Glossary")
-        self.assertEqual(i18n.t_per_lingua("picture_glossary", "it"), "Legenda delle figurine")
-        self.assertEqual(i18n.t("chiave_inesistente"), "chiave_inesistente")
+        self.assertEqual(i18n.t_for_language("picture_glossary", "it"), "Legenda delle figurine")
+        self.assertEqual(i18n.t("nonexistent_key"), "nonexistent_key")
 
 
-class TestLocalizzazioneOutputLibro(unittest.TestCase):
-    def test_html_localizzato_e_glossari_per_sezione(self) -> None:
+class TestBookLocalizationOutput(unittest.TestCase):
+    def test_localized_html_and_per_section_glossaries(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            cartella = Path(tmp)
-            i18n.imposta_lingua("en")
-            sezioni = [
-                SezioneLibro(
-                    etichetta_sezione=i18n.t("italian_version"),
-                    titolo="Storia IT",
-                    testo_con_segnaposto="Un piccolo treno.",
-                    mappa_icone={},
-                    glossario=[],
-                    lingua="it",
+            output_dir = Path(tmp)
+            i18n.set_language("en")
+            sections = [
+                BookSection(
+                    section_label=i18n.t("italian_version"),
+                    title="Storia IT",
+                    annotated_text="Un piccolo treno.",
+                    icon_map={},
+                    glossary=[],
+                    language="it",
                 ),
-                SezioneLibro(
-                    etichetta_sezione=i18n.t("english_version"),
-                    titolo="Story EN",
-                    testo_con_segnaposto="A little train.",
-                    mappa_icone={},
-                    glossario=[],
-                    lingua="en",
+                BookSection(
+                    section_label=i18n.t("english_version"),
+                    title="Story EN",
+                    annotated_text="A little train.",
+                    icon_map={},
+                    glossary=[],
+                    language="en",
                 ),
             ]
-            html_path, pdf_path = costruisci_libro_html_e_pdf(
-                cartella_output=cartella,
-                percorso_foto=None,
-                sezioni=sezioni,
+            html_path, pdf_path = build_html_and_pdf_book(
+                output_dir=output_dir,
+                photo_path=None,
+                sections=sections,
             )
-            contenuto_html = html_path.read_text(encoding="utf-8")
+            html_content = html_path.read_text(encoding="utf-8")
             self.assertTrue(pdf_path.exists())
-            self.assertIn('<html lang="en">', contenuto_html)
-            self.assertIn("<title>Gianni, Wilson and Pablo&#x27;s Illustrated Book</title>", contenuto_html)
-            self.assertIn("<h1>Little Illustrated Book</h1>", contenuto_html)
-            self.assertIn("Written by Gianni · Translated by Wilson · Illustrated by Pablo", contenuto_html)
-            self.assertIn('<section class="pagina-libro" lang="it">', contenuto_html)
-            self.assertIn("<h3>Legenda delle figurine</h3>", contenuto_html)
-            self.assertIn('<section class="pagina-libro" lang="en">', contenuto_html)
-            self.assertIn("<h3>Picture Glossary</h3>", contenuto_html)
+            self.assertIn('<html lang="en">', html_content)
+            self.assertIn("<title>Gianni, Wilson and Pablo&#x27;s Illustrated Book</title>", html_content)
+            self.assertIn("<h1>Little Illustrated Book</h1>", html_content)
+            self.assertIn("Written by Gianni · Translated by Wilson · Illustrated by Pablo", html_content)
+            self.assertIn('<section class="pagina-libro" lang="it">', html_content)
+            self.assertIn("<h3>Legenda delle figurine</h3>", html_content)
+            self.assertIn('<section class="pagina-libro" lang="en">', html_content)
+            self.assertIn("<h3>Picture Glossary</h3>", html_content)
 
 
 if __name__ == "__main__":

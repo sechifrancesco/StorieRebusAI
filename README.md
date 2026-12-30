@@ -1,72 +1,74 @@
-# I Tre Agenti Gemini: Gianni, Wilson e Pablo
+> 🌐 **Language / Lingua:** **English** · [Italiano](docs/README.it.md)
 
-Progetto didattico in **Python** che mostra come far collaborare **tre agenti basati su Google Gemini**, ciascuno con un ruolo preciso e una "voce narrante" a video che racconta ogni operazione mentre la esegue.
+# The Three Gemini Agents: Gianni, Wilson and Pablo
 
-## I tre agenti
-- **Gianni** (`agents/gianni.py`): osserva una fotografia fornita dall'utente e inventa una favola breve (max 200 parole) nello stile di **Gianni Rodari**.
-- **Wilson** (`agents/wilson.py`): riceve il racconto di Gianni e lo traduce in **inglese**, mantenendo tono e leggerezza da libro per bambini.
-- **Pablo** (`agents/pablo.py`): individua tutti i nomi comuni di oggetti nel testo (usando lo *Structured Output* JSON di Gemini), li sostituisce con piccole immagini in linea e impagina un **libricino bilingue stampabile** in formato **PDF** e **HTML**.
+An educational **Python** project showing how to coordinate **three Google Gemini-powered agents**, each with a clear role and an on-screen "narrator voice" that describes every step as it runs.
+
+## The Three Agents
+- **Gianni** (`agents/gianni.py`): observes a user-provided photograph and invents a short fairy tale (max 200 words) in the style of **Gianni Rodari**.
+- **Wilson** (`agents/wilson.py`): receives Gianni's tale and translates it into **English**, preserving its playful children's book tone and rhythm.
+- **Pablo** (`agents/pablo.py`): identifies every concrete common object noun in the text (using Gemini's JSON *Structured Output*), replaces them with small inline illustrations, and lays out a **printable bilingual picture book** in **PDF** and **HTML**.
 
 ---
 
-## Documentazione didattica
-Prima di esplorare il codice, puoi leggere il piano di studio completo (con illustrazione dei tre agenti, diagrammi di flusso/sequenza e spiegazione dell'architettura):
-- [Piano didattico del progetto](docs/piano_didattico_agenti.md)
+## Educational Documentation
+Before exploring the code, you can read the full study guide (with an illustration of the three agents, flow/sequence diagrams, and architecture walkthrough):
+- [Project study guide (English)](docs/study_guide.en.md) · [Piano didattico (Italiano)](docs/study_guide.it.md)
 
-## Avvio rapido (Windows PowerShell)
+## Quick Start (Windows PowerShell)
 
-1. **Attiva l'ambiente virtuale** (già pronto nella cartella `.venv`):
+1. **Activate the virtual environment** (already set up in `.venv`):
    ```powershell
    .\.venv\Scripts\Activate.ps1
    ```
 
-2. **Prova subito la demo offline** (script separato `demo.py`, non richiede chiave API):
+2. **Try the offline demo right away** (separate `demo.py` script, no API key required):
    ```powershell
    python demo.py
 
-   # Forza la lingua dell'interfaccia in inglese (altrimenti rilevata dal sistema)
+   # Force the UI language to English (otherwise auto-detected from your OS)
    python demo.py --lang en
    ```
-   Troverai il libricino dimostrativo pronto in `output_demo/libro_illustrato.pdf` e `output_demo/libro_illustrato.html`.
+   You will find the sample illustrated book ready in `output_demo/libro_illustrato.pdf` and `output_demo/libro_illustrato.html`.
 
-3. **Configura la tua chiave Gemini** per usare l'AI vera con le tue foto:
-   - Copia `.env.example` in `.env`
-   - Inserisci la tua `GEMINI_API_KEY` (ottenibile gratuitamente da [Google AI Studio](https://aistudio.google.com/apikey))
+3. **Configure your Gemini API key** to run the real AI pipeline on your own photos:
+   - Copy `.env.example` to `.env`
+   - Set your `GEMINI_API_KEY` (available for free from [Google AI Studio](https://aistudio.google.com/apikey))
 
-4. **Esegui con una tua foto**:
+4. **Run with your own photograph**:
    ```powershell
-   # Modalità veloce con icone Twemoji ad alta risoluzione
-   python main.py C:\percorso\della\tua_foto.jpg
+   # Fast mode with high-resolution Twemoji icons
+   python main.py C:\path\to\your_photo.jpg
 
-   # Modalità creativa con figurine disegnate da Gemini AI (con cache automatica)
-   python main.py C:\percorso\della\tua_foto.jpg --immagini ai
+   # Creative mode with illustrations drawn by Gemini AI (with automatic disk cache)
+   python main.py C:\path\to\your_photo.jpg --immagini ai
 
-   # Solo italiano oppure solo inglese nel libro finale
-   python main.py C:\percorso\della\tua_foto.jpg --lingua-libro it
+   # Include only Italian or only English in the final book
+   python main.py C:\path\to\your_photo.jpg --lingua-libro it
 
-   # Forza la lingua dell'interfaccia utente (es. inglese o italiano)
-   python main.py C:\percorso\della\tua_foto.jpg --lang en
+   # Force the user interface language (e.g. English or Italian)
+   python main.py C:\path\to\your_photo.jpg --lang en
    ```
 
-### Lingua dell'interfaccia (`--lang`)
-La lingua dell'interfaccia (messaggi in console, `--help`, intestazioni HTML/PDF) viene selezionata automaticamente con questo ordine di precedenza:
-1. Opzione da riga di comando `--lang <codice>` (es. `--lang it`, `--lang en`, case-insensitive).
-2. Variabile d'ambiente `APP_LANG` (impostabile anche nel file `.env`).
-3. Lingua del sistema operativo (rilevata automaticamente su Windows, macOS e Linux).
-4. Fallback predefinito: italiano (`it`).
+### Interface Language (`--lang`)
+The interface language (terminal messages, `--help`, HTML/PDF headings) is selected automatically using this precedence order:
+1. CLI flag `--lang <code>` (e.g. `--lang en`, `--lang it`, case-insensitive).
+2. `APP_LANG` environment variable (can also be set in `.env`).
+3. Operating system language (automatically detected on Windows, macOS, and Linux).
+4. Default fallback: Italian (`it`).
 
-Le traduzioni risiedono nei file JSON nella cartella `locales/` (`locales/it.json`, `locales/en.json`): per aggiungere una nuova lingua è sufficiente creare un nuovo file `locales/<codice>.json`.
+Translations live in JSON files inside `locales/` (`locales/it.json`, `locales/en.json`): to add a new language, simply create a new `locales/<code>.json` file.
 
 ---
 
-## Struttura del progetto (da leggere in ordine didattico)
-0. `docs/piano_didattico_agenti.md` — Piano didattico completo con diagrammi e spiegazione passo passo.
-1. `agents/base.py` — Classe base `AgenteBase`, collegamento a Gemini e narratore a video (`rich`).
-2. `agents/gianni.py` — Chiamata multimodale (foto + testo), *System Instruction* e controllo delle 200 parole.
-3. `agents/wilson.py` — *Chaining* tra agenti e traduzione creativa.
-4. `agents/pablo.py` — *Structured Output* Pydantic/JSON per individuare gli oggetti senza regex fragili.
-5. `utils/icone.py` — Gestione ibrida delle figurine (`ai`, `icone`, fallback offline con cache).
-6. `utils/pdf_builder.py` — Generazione del libro illustrato stampabile in HTML + PDF (ReportLab).
-7. `utils/i18n.py` e `locales/` — Localizzazione basata su file JSON con rilevamento automatico della lingua di sistema.
-8. `main.py` — Orchestratore principale (solo flusso reale con Gemini).
-9. `demo.py` — Script separato per la dimostrazione offline senza API key.
+## Project Structure (Suggested Reading Order)
+0. `docs/study_guide.en.md` / `docs/study_guide.it.md` — Full study guide with diagrams and step-by-step explanations.
+1. `agents/base.py` — `BaseAgent` base class, Gemini client setup, and terminal narrator (`rich`).
+2. `agents/gianni.py` — Multimodal call (photo + text), *System Instruction*, and 200-word limit validation.
+3. `agents/wilson.py` — Agent chaining and creative translation.
+4. `agents/pablo.py` — Pydantic/JSON *Structured Output* to extract objects without fragile regexes.
+5. `utils/icone.py` — Hybrid illustration manager (`ai`, `icone`, offline fallback with cache).
+6. `utils/pdf_builder.py` — Printable illustrated book generator in HTML + PDF (ReportLab).
+7. `utils/i18n.py` and `locales/` — JSON-based localization with cross-platform OS language detection.
+8. `main.py` — Main orchestrator (real Gemini workflow).
+9. `demo.py` — Standalone script for the offline demonstration without an API key.

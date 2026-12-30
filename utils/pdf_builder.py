@@ -1,10 +1,10 @@
 """
-Costruttore del libro illustrato stampabile in doppio formato:
-  1. HTML + CSS (`libro_illustrato.html`): trasparente e didattico, permette di
-     aprire la pagina nel browser e vedere i tag <img> inseriti al posto delle parole.
-  2. PDF stampabile (`libro_illustrato.pdf`): impaginato con ReportLab usando
-     `<img valign="middle"/>` in linea con il testo, proporzioni naturali,
-     foto di copertina e glossario illustrato finale, pronto per la stampa!
+Printable illustrated book builder in dual format:
+  1. HTML + CSS (`libro_illustrato.html`): transparent and educational, allowing users
+     to open the page in a browser and inspect the inline <img> tags replacing words.
+  2. Printable PDF (`libro_illustrato.pdf`): laid out with ReportLab using inline
+     `<img valign="middle"/>` tags, natural aspect ratios, cover photo, and an
+     illustrated glossary ready to print.
 """
 
 from __future__ import annotations
@@ -33,173 +33,173 @@ from reportlab.platypus import (
     TableStyle,
 )
 
-from utils.i18n import ottieni_lingua, t, t_per_lingua
+from utils.i18n import get_language, t, t_for_language
 
 
-SEGNAPOSTO_RE = re.compile(r"\{\{\s*([^{}]+?)\s*\}\}")
-
-
-@dataclass
-class VoceGlossario:
-    """Coppia (parola, percorso immagine) per il piccolo glossario illustrato."""
-
-    chiave: str
-    etichetta: str
-    percorso_immagine: Path
+PLACEHOLDER_RE = re.compile(r"\{\{\s*([^{}]+?)\s*\}\}")
 
 
 @dataclass
-class SezioneLibro:
-    """Una versione della storia (es. Italiana di Gianni o Inglese di Wilson)."""
+class GlossaryEntry:
+    """Word and image-path pair for the illustrated picture glossary."""
 
-    etichetta_sezione: str
-    titolo: str
-    testo_con_segnaposto: str
-    mappa_icone: Dict[str, Path]
-    glossario: List[VoceGlossario]
-    lingua: str = "it"
+    key: str
+    label: str
+    image_path: Path
 
 
-def _dimensioni_proporzionali_pt(
-    percorso: Path,
-    altezza_pt: float,
-    larghezza_max_pt: float,
+@dataclass
+class BookSection:
+    """A single version of the story (e.g. Gianni's Italian tale or Wilson's English translation)."""
+
+    section_label: str
+    title: str
+    annotated_text: str
+    icon_map: Dict[str, Path]
+    glossary: List[GlossaryEntry]
+    language: str = "it"
+
+
+def _proportional_size_pt(
+    path: Path,
+    height_pt: float,
+    max_width_pt: float,
 ) -> Tuple[float, float]:
     """
-    Calcola larghezza e altezza in punti PDF rispettando le proporzioni reali
-    dell'immagine (così una scala verticale o una casa larga restano sempre leggibili).
+    Compute width and height in PDF points while preserving the image's natural
+    aspect ratio (so tall ladders or wide houses always remain legible).
     """
     try:
-        with PILImage.open(percorso) as img:
-            w, h = img.size
-        if w <= 0 or h <= 0:
-            return altezza_pt, altezza_pt
-        rapporto = w / h
-        largh = altezza_pt * rapporto
-        alt = altezza_pt
-        if largh > larghezza_max_pt:
-            scala = larghezza_max_pt / largh
-            largh = larghezza_max_pt
-            alt = alt * scala
-        return round(largh, 1), round(alt, 1)
+        with PILImage.open(path) as img:
+            width, height = img.size
+        if width <= 0 or height <= 0:
+            return height_pt, height_pt
+        aspect_ratio = width / height
+        target_width = height_pt * aspect_ratio
+        target_height = height_pt
+        if target_width > max_width_pt:
+            scale = max_width_pt / target_width
+            target_width = max_width_pt
+            target_height = target_height * scale
+        return round(target_width, 1), round(target_height, 1)
     except Exception:
-        return altezza_pt, altezza_pt
+        return height_pt, height_pt
 
 
-def _sostituisci_per_html(
-    paragrafo: str,
-    mappa_icone: Dict[str, Path],
-    cartella_html: Path,
+def _replace_placeholders_for_html(
+    paragraph: str,
+    icon_map: Dict[str, Path],
+    html_dir: Path,
 ) -> str:
-    """Trasforma i segnaposto {{oggetto}} in tag <img> HTML allineati col testo."""
-    parti: List[str] = []
+    """Replace {{object}} placeholders with inline HTML <img> tags."""
+    parts: List[str] = []
     pos = 0
-    for match in SEGNAPOSTO_RE.finditer(paragrafo):
-        parti.append(html.escape(paragrafo[pos : match.start()]))
-        chiave = match.group(1).strip().lower()
-        percorso = mappa_icone.get(chiave)
-        if percorso and percorso.exists():
-            rel = os.path.relpath(percorso, start=cartella_html).replace("\\", "/")
-            alt = html.escape(chiave)
-            parti.append(
-                f'<img class="figurina" src="{rel}" alt="{alt}" title="{alt}" />'
+    for match in PLACEHOLDER_RE.finditer(paragraph):
+        parts.append(html.escape(paragraph[pos : match.start()]))
+        key = match.group(1).strip().lower()
+        path = icon_map.get(key)
+        if path and path.exists():
+            rel_path = os.path.relpath(path, start=html_dir).replace("\\", "/")
+            alt = html.escape(key)
+            parts.append(
+                f'<img class="figurina" src="{rel_path}" alt="{alt}" title="{alt}" />'
             )
         else:
-            parti.append(html.escape(chiave))
+            parts.append(html.escape(key))
         pos = match.end()
-    parti.append(html.escape(paragrafo[pos:]))
-    return "".join(parti)
+    parts.append(html.escape(paragraph[pos:]))
+    return "".join(parts)
 
 
-def _sostituisci_per_reportlab(
-    paragrafo: str,
-    mappa_icone: Dict[str, Path],
-    altezza_pt: float = 34.0,
-    larghezza_max_pt: float = 46.0,
+def _replace_placeholders_for_reportlab(
+    paragraph: str,
+    icon_map: Dict[str, Path],
+    height_pt: float = 34.0,
+    max_width_pt: float = 46.0,
 ) -> str:
-    """Trasforma i segnaposto {{oggetto}} in tag <img valign="middle"/> per ReportLab."""
-    parti: List[str] = []
+    """Replace {{object}} placeholders with ReportLab <img valign="middle"/> tags."""
+    parts: List[str] = []
     pos = 0
-    for match in SEGNAPOSTO_RE.finditer(paragrafo):
-        parti.append(xml_escape(paragrafo[pos : match.start()]))
-        chiave = match.group(1).strip().lower()
-        percorso = mappa_icone.get(chiave)
-        if percorso and percorso.exists():
-            src = xml_escape(str(percorso.resolve()))
-            w_pt, h_pt = _dimensioni_proporzionali_pt(percorso, altezza_pt, larghezza_max_pt)
-            parti.append(
-                f'<img src="{src}" width="{w_pt}" height="{h_pt}" valign="middle"/>'
+    for match in PLACEHOLDER_RE.finditer(paragraph):
+        parts.append(xml_escape(paragraph[pos : match.start()]))
+        key = match.group(1).strip().lower()
+        path = icon_map.get(key)
+        if path and path.exists():
+            src = xml_escape(str(path.resolve()))
+            width_pt, scaled_height_pt = _proportional_size_pt(path, height_pt, max_width_pt)
+            parts.append(
+                f'<img src="{src}" width="{width_pt}" height="{scaled_height_pt}" valign="middle"/>'
             )
         else:
-            parti.append(xml_escape(chiave))
+            parts.append(xml_escape(key))
         pos = match.end()
-    parti.append(xml_escape(paragrafo[pos:]))
-    return "".join(parti)
+    parts.append(xml_escape(paragraph[pos:]))
+    return "".join(parts)
 
 
-def _genera_html(
-    percorso_html: Path,
-    percorso_foto: Optional[Path],
-    sezioni: List[SezioneLibro],
+def _generate_html(
+    html_path: Path,
+    photo_path: Optional[Path],
+    sections: List[BookSection],
 ) -> None:
-    """Crea la pagina HTML stampabile con stile da libro per bambini."""
-    cartella_html = percorso_html.parent
+    """Create the printable HTML page styled like a children's storybook."""
+    html_dir = html_path.parent
 
-    blocco_foto = ""
-    if percorso_foto and percorso_foto.exists():
-        rel_foto = os.path.relpath(percorso_foto, start=cartella_html).replace("\\", "/")
-        blocco_foto = f"""
+    photo_block = ""
+    if photo_path and photo_path.exists():
+        rel_photo = os.path.relpath(photo_path, start=html_dir).replace("\\", "/")
+        photo_block = f"""
         <figure class="copertina">
-          <img src="{rel_foto}" alt="{html.escape(t('html_photo_alt'))}" />
+          <img src="{rel_photo}" alt="{html.escape(t('html_photo_alt'))}" />
           <figcaption>{html.escape(t('html_photo_caption'))}</figcaption>
         </figure>
         """
 
-    blocchi_sezioni: List[str] = []
-    for sezione in sezioni:
-        paragrafi_html = []
-        for p in [r.strip() for r in sezione.testo_con_segnaposto.split("\n") if r.strip()]:
-            contenuto = _sostituisci_per_html(p, sezione.mappa_icone, cartella_html)
-            paragrafi_html.append(f"<p>{contenuto}</p>")
+    section_blocks: List[str] = []
+    for section in sections:
+        html_paragraphs = []
+        for paragraph in [line.strip() for line in section.annotated_text.split("\n") if line.strip()]:
+            content = _replace_placeholders_for_html(paragraph, section.icon_map, html_dir)
+            html_paragraphs.append(f"<p>{content}</p>")
 
-        voci_html = []
-        for voce in sezione.glossario:
-            rel = os.path.relpath(voce.percorso_immagine, start=cartella_html).replace("\\", "/")
-            voci_html.append(
+        html_entries = []
+        for entry in section.glossary:
+            rel_path = os.path.relpath(entry.image_path, start=html_dir).replace("\\", "/")
+            html_entries.append(
                 f'<div class="voce-glossario">'
-                f'<img src="{rel}" alt="{html.escape(voce.etichetta)}" />'
-                f'<span>{html.escape(voce.etichetta)}</span>'
+                f'<img src="{rel_path}" alt="{html.escape(entry.label)}" />'
+                f'<span>{html.escape(entry.label)}</span>'
                 f"</div>"
             )
 
-        titolo_legenda = t_per_lingua("picture_glossary", sezione.lingua)
-        blocchi_sezioni.append(
+        glossary_title = t_for_language("picture_glossary", section.language)
+        section_blocks.append(
             f"""
-            <section class="pagina-libro" lang="{html.escape(sezione.lingua)}">
-              <div class="etichetta">{html.escape(sezione.etichetta_sezione)}</div>
-              <h2>{html.escape(sezione.titolo)}</h2>
+            <section class="pagina-libro" lang="{html.escape(section.language)}">
+              <div class="etichetta">{html.escape(section.section_label)}</div>
+              <h2>{html.escape(section.title)}</h2>
               <div class="testo-favola">
-                {"".join(paragrafi_html)}
+                {"".join(html_paragraphs)}
               </div>
               <div class="glossario">
-                <h3>{html.escape(titolo_legenda)}</h3>
-                <div class="griglia-glossario">{"".join(voci_html)}</div>
+                <h3>{html.escape(glossary_title)}</h3>
+                <div class="griglia-glossario">{"".join(html_entries)}</div>
               </div>
             </section>
             """
         )
 
-    lingua_documento = html.escape(ottieni_lingua())
-    titolo_documento = html.escape(t("pdf_title"))
-    intestazione_libro = html.escape(t("html_book_heading"))
-    crediti_libro = html.escape(t("pdf_credit"))
+    document_language = html.escape(get_language())
+    document_title = html.escape(t("pdf_title"))
+    book_heading = html.escape(t("html_book_heading"))
+    book_credits = html.escape(t("pdf_credit"))
 
-    documento = f"""<!DOCTYPE html>
-<html lang="{lingua_documento}">
+    document = f"""<!DOCTYPE html>
+<html lang="{document_language}">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{titolo_documento}</title>
+  <title>{document_title}</title>
   <style>
     @page {{ size: A4; margin: 18mm; }}
     body {{
@@ -325,26 +325,26 @@ def _genera_html(
 <body>
   <main class="libro">
     <header>
-      <h1>{intestazione_libro}</h1>
-      <p>{crediti_libro}</p>
+      <h1>{book_heading}</h1>
+      <p>{book_credits}</p>
     </header>
-    {blocco_foto}
-    {"".join(blocchi_sezioni)}
+    {photo_block}
+    {"".join(section_blocks)}
   </main>
 </body>
 </html>
 """
-    percorso_html.write_text(documento, encoding="utf-8")
+    html_path.write_text(document, encoding="utf-8")
 
 
-def _genera_pdf(
-    percorso_pdf: Path,
-    percorso_foto: Optional[Path],
-    sezioni: List[SezioneLibro],
+def _generate_pdf(
+    pdf_path: Path,
+    photo_path: Optional[Path],
+    sections: List[BookSection],
 ) -> None:
-    """Crea il PDF stampabile (formato A4) con ReportLab e figurine grandi e leggibili."""
+    """Create the printable A4 PDF using ReportLab with large, legible inline icons."""
     doc = SimpleDocTemplate(
-        str(percorso_pdf),
+        str(pdf_path),
         pagesize=A4,
         leftMargin=2.0 * cm,
         rightMargin=2.0 * cm,
@@ -354,28 +354,28 @@ def _genera_pdf(
         author=t("pdf_author"),
     )
 
-    stili = getSampleStyleSheet()
-    stile_sottotitolo = ParagraphStyle(
-        "Sottotitolo",
-        parent=stili["Normal"],
+    styles = getSampleStyleSheet()
+    subtitle_style = ParagraphStyle(
+        "Subtitle",
+        parent=styles["Normal"],
         fontName="Helvetica-Oblique",
         fontSize=10,
         textColor=colors.HexColor("#6b5b4d"),
         alignment=TA_CENTER,
         spaceAfter=8,
     )
-    stile_etichetta = ParagraphStyle(
-        "Etichetta",
-        parent=stili["Normal"],
+    label_style = ParagraphStyle(
+        "Label",
+        parent=styles["Normal"],
         fontName="Helvetica-Bold",
         fontSize=9,
         textColor=colors.HexColor("#9a3412"),
         alignment=TA_CENTER,
         spaceAfter=6,
     )
-    stile_titolo = ParagraphStyle(
-        "TitoloFavola",
-        parent=stili["Heading1"],
+    title_style = ParagraphStyle(
+        "StoryTitle",
+        parent=styles["Heading1"],
         fontName="Times-Bold",
         fontSize=20,
         leading=24,
@@ -383,19 +383,19 @@ def _genera_pdf(
         alignment=TA_CENTER,
         spaceAfter=14,
     )
-    stile_testo = ParagraphStyle(
-        "TestoFavola",
-        parent=stili["Normal"],
+    body_style = ParagraphStyle(
+        "StoryBody",
+        parent=styles["Normal"],
         fontName="Times-Roman",
         fontSize=14,
-        leading=44,  # Interlinea ampia per ospitare figurine grandi da 34pt senza sovrapposizioni
+        leading=44,  # Generous line height to accommodate 34pt icons without overlapping
         textColor=colors.HexColor("#2b241d"),
         alignment=TA_JUSTIFY,
         spaceAfter=14,
     )
-    stile_glossario_titolo = ParagraphStyle(
-        "GlossarioTitolo",
-        parent=stili["Normal"],
+    glossary_title_style = ParagraphStyle(
+        "GlossaryTitle",
+        parent=styles["Normal"],
         fontName="Helvetica-Bold",
         fontSize=10,
         textColor=colors.HexColor("#6b5b4d"),
@@ -403,77 +403,77 @@ def _genera_pdf(
         spaceAfter=8,
         keepWithNext=True,
     )
-    stile_glossario_voce = ParagraphStyle(
-        "GlossarioVoce",
-        parent=stili["Normal"],
+    glossary_entry_style = ParagraphStyle(
+        "GlossaryEntry",
+        parent=styles["Normal"],
         fontName="Helvetica",
         fontSize=10,
         leading=32,
         textColor=colors.HexColor("#334155"),
     )
 
-    elementi = []
+    elements = []
 
-    for idx, sezione in enumerate(sezioni):
+    for idx, section in enumerate(sections):
         if idx > 0:
-            elementi.append(PageBreak())
+            elements.append(PageBreak())
 
-        elementi.append(
+        elements.append(
             Paragraph(
                 t("pdf_credit"),
-                stile_sottotitolo,
+                subtitle_style,
             )
         )
 
-        # Inseriamo la foto originale come illustrazione di apertura nella prima pagina
-        if idx == 0 and percorso_foto and percorso_foto.exists():
-            with PILImage.open(percorso_foto) as img_pil:
-                w, h = img_pil.size
-            max_w = 11.0 * cm
-            max_h = 5.4 * cm
-            scala = min(max_w / w, max_h / h)
-            foto_rl = RLImage(str(percorso_foto.resolve()), width=w * scala, height=h * scala)
-            foto_rl.hAlign = "CENTER"
-            elementi.append(foto_rl)
-            elementi.append(Spacer(1, 0.4 * cm))
+        # Insert the original photograph as the opening cover illustration on the first page
+        if idx == 0 and photo_path and photo_path.exists():
+            with PILImage.open(photo_path) as pil_img:
+                width, height = pil_img.size
+            max_width = 11.0 * cm
+            max_height = 5.4 * cm
+            scale = min(max_width / width, max_height / height)
+            rl_photo = RLImage(str(photo_path.resolve()), width=width * scale, height=height * scale)
+            rl_photo.hAlign = "CENTER"
+            elements.append(rl_photo)
+            elements.append(Spacer(1, 0.4 * cm))
 
-        elementi.append(Paragraph(xml_escape(sezione.etichetta_sezione.upper()), stile_etichetta))
-        elementi.append(Paragraph(xml_escape(sezione.titolo), stile_titolo))
+        elements.append(Paragraph(xml_escape(section.section_label.upper()), label_style))
+        elements.append(Paragraph(xml_escape(section.title), title_style))
 
-        for paragrafo in [r.strip() for r in sezione.testo_con_segnaposto.split("\n") if r.strip()]:
-            markup = _sostituisci_per_reportlab(
-                paragrafo,
-                sezione.mappa_icone,
-                altezza_pt=34.0,
-                larghezza_max_pt=46.0,
+        for paragraph in [line.strip() for line in section.annotated_text.split("\n") if line.strip()]:
+            markup = _replace_placeholders_for_reportlab(
+                paragraph,
+                section.icon_map,
+                height_pt=34.0,
+                max_width_pt=46.0,
             )
-            elementi.append(Paragraph(markup, stile_testo))
+            elements.append(Paragraph(markup, body_style))
 
-        # Piccolo glossario illustrato in fondo alla pagina (3 colonne con figurine ben leggibili)
-        if sezione.glossario:
-            titolo_legenda = t_per_lingua("picture_glossary", sezione.lingua)
-            elementi.append(Paragraph(xml_escape(titolo_legenda), stile_glossario_titolo))
-            righe_tabella = []
-            riga_corrente = []
-            for voce in sezione.glossario:
-                src = xml_escape(str(voce.percorso_immagine.resolve()))
-                w_pt, h_pt = _dimensioni_proporzionali_pt(voce.percorso_immagine, 28.0, 38.0)
-                cella = Paragraph(
-                    f'<img src="{src}" width="{w_pt}" height="{h_pt}" valign="middle"/>  '
-                    f'{xml_escape(voce.etichetta)}',
-                    stile_glossario_voce,
+        # Compact illustrated glossary at the bottom of the page (3 columns with clear icons)
+        if section.glossary:
+            glossary_title = t_for_language("picture_glossary", section.language)
+            elements.append(Paragraph(xml_escape(glossary_title), glossary_title_style))
+            table_rows = []
+            current_row = []
+            for entry in section.glossary:
+                src = xml_escape(str(entry.image_path.resolve()))
+                width_pt, height_pt = _proportional_size_pt(entry.image_path, 28.0, 38.0)
+                cell = Paragraph(
+                    f'<img src="{src}" width="{width_pt}" height="{height_pt}" valign="middle"/>  '
+                    f'{xml_escape(entry.label)}',
+                    glossary_entry_style,
                 )
-                riga_corrente.append(cella)
-                if len(riga_corrente) == 3:
-                    righe_tabella.append(riga_corrente)
-                    riga_corrente = []
-            if riga_corrente:
-                while len(riga_corrente) < 3:
-                    riga_corrente.append("")
-                righe_tabella.append(riga_corrente)
+                current_row.append(cell)
+                if len(current_row) == 3:
+                    table_rows.append(current_row)
+                    current_row = []
+            if current_row:
+                while len(current_row) < 3:
+                    current_row.append("")
+                table_rows.append(current_row)
 
-            tabella = Table(righe_tabella, colWidths=[5.6 * cm, 5.6 * cm, 5.6 * cm])
-            tabella.setStyle(
+            table = Table(table_rows, colWidths=[5.6 * cm, 5.6 * cm, 5.6 * cm])
+            table.setStyle(
                 TableStyle(
                     [
                         ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#fdf8ee")),
@@ -487,29 +487,29 @@ def _genera_pdf(
                     ]
                 )
             )
-            elementi.append(tabella)
+            elements.append(table)
 
-    doc.build(elementi)
+    doc.build(elements)
 
 
-def costruisci_libro_html_e_pdf(
-    cartella_output: Path,
-    percorso_foto: Optional[Path],
-    sezioni: List[SezioneLibro],
-    nome_base: str = "libro_illustrato",
+def build_html_and_pdf_book(
+    output_dir: Path,
+    photo_path: Optional[Path],
+    sections: List[BookSection],
+    base_name: str = "libro_illustrato",
 ) -> Tuple[Path, Path]:
     """
-    Genera entrambi i file stampabili:
-      - `<nome_base>.html` (facile da ispezionare e stampare dal browser)
-      - `<nome_base>.pdf`  (pronto da stampare subito in formato A4)
+    Generate both printable output files:
+      - `<base_name>.html` (easy to inspect and print from a browser)
+      - `<base_name>.pdf`  (ready to print immediately in A4 format)
     """
-    cartella_output = Path(cartella_output)
-    cartella_output.mkdir(parents=True, exist_ok=True)
+    output_dir = Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
 
-    percorso_html = cartella_output / f"{nome_base}.html"
-    percorso_pdf = cartella_output / f"{nome_base}.pdf"
+    html_path = output_dir / f"{base_name}.html"
+    pdf_path = output_dir / f"{base_name}.pdf"
 
-    _genera_html(percorso_html, percorso_foto, sezioni)
-    _genera_pdf(percorso_pdf, percorso_foto, sezioni)
+    _generate_html(html_path, photo_path, sections)
+    _generate_pdf(pdf_path, photo_path, sections)
 
-    return percorso_html, percorso_pdf
+    return html_path, pdf_path

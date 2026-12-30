@@ -1,3 +1,5 @@
+> 🌐 **Lingua / Language:** [English](study_guide.en.md) · **Italiano** · [← Torna al README](README.it.md)
+
 # Piano Didattico: I Tre Agenti Gemini (Gianni, Wilson e Pablo)
 
 ![I tre agenti Gianni, Wilson e Pablo al lavoro](agenti_storybook.jpg)
@@ -109,27 +111,36 @@ flowchart TD
 ## 5. Struttura del progetto e percorso in 6 tappe
 
 ```text
-Cartella_di_test/
-├── .env.example          # Modello per inserire la propria GEMINI_API_KEY in sicurezza
-├── requirements.txt      # Elenco delle librerie Python necessarie
-├── README.md             # Guida rapida all'avvio e ai comandi
-├── main.py               # Orchestratore principale (solo flusso reale con Gemini)
-├── demo.py               # Script separato per la dimostrazione offline senza API key
+StorieRebusAI/
+├── .env.example              # Modello per GEMINI_API_KEY e opzionale APP_LANG
+├── requirements.txt          # Elenco delle librerie Python necessarie
+├── README.md                 # Guida rapida in inglese (default su GitHub)
+├── mkdocs.yml                # Configurazione documentazione multilingua (MkDocs Material)
+├── main.py                   # Orchestratore principale (solo flusso reale con Gemini)
+├── demo.py                   # Script separato per la dimostrazione offline senza API key
+├── locales/
+│   ├── en.json               # Catalogo stringhe UI in inglese
+│   └── it.json               # Catalogo stringhe UI in italiano
 ├── docs/
-│   ├── piano_didattico_agenti.md  # Questo documento didattico
-│   └── agenti_storybook.jpg       # Illustrazione dei tre agenti
+│   ├── README.it.md          # Guida rapida in italiano
+│   ├── study_guide.en.md     # Piano didattico in inglese
+│   ├── study_guide.it.md     # Questo documento didattico
+│   └── agenti_storybook.jpg  # Illustrazione dei tre agenti
 ├── agents/
 │   ├── __init__.py
-│   ├── base.py           # Classe base con il "Narratore a video" condiviso
-│   ├── gianni.py         # Agente Gianni: foto -> storia stile Rodari
-│   ├── wilson.py         # Agente Wilson: testo -> traduzione in inglese
-│   └── pablo.py          # Agente Pablo: testo -> oggetti -> immagini -> PDF/HTML
+│   ├── base.py               # Classe base BaseAgent con il "Narratore a video" condiviso
+│   ├── gianni.py             # GianniAgent: foto -> storia stile Rodari
+│   ├── wilson.py             # WilsonAgent: testo -> traduzione in inglese
+│   └── pablo.py              # PabloAgent: testo -> oggetti -> immagini -> PDF/HTML
 ├── utils/
 │   ├── __init__.py
-│   ├── icone.py          # Gestore ibrido delle figurine (AI / Twemoji / offline + cache)
-│   └── pdf_builder.py    # Impaginatore HTML + PDF stampabile (ReportLab)
-├── output/               # Risultati delle esecuzioni reali (`main.py`)
-└── output_demo/          # Risultati della demo offline (`demo.py`)
+│   ├── i18n.py               # Localizzazione JSON con rilevamento automatico della lingua OS
+│   ├── icone.py              # Gestore ibrido delle figurine (AI / Twemoji / offline + cache)
+│   └── pdf_builder.py        # Impaginatore HTML + PDF stampabile (ReportLab)
+├── tests/
+│   └── test_i18n.py          # Test di integrità dei cataloghi e rilevamento lingua
+├── output/                   # Risultati delle esecuzioni reali (`main.py`)
+└── output_demo/              # Risultati della demo offline (`demo.py`)
 ```
 
 ### Le 6 tappe didattiche da studiare nel codice
@@ -138,4 +149,4 @@ Cartella_di_test/
 3. **Agente Gianni** (`agents/gianni.py`): input multimodale (immagine + testo), *System Instruction* e validazione automatica del limite di 200 parole.
 4. **Agente Wilson** (`agents/wilson.py`): *chaining* tra agenti e traduzione creativa dall'italiano all'inglese.
 5. **Agente Pablo e impaginazione** (`agents/pablo.py`, `utils/icone.py`, `utils/pdf_builder.py`): *Structured Output* con Pydantic, caching delle immagini e impaginazione inline in HTML + PDF.
-6. **Orchestratore e demo separata** (`main.py`, `demo.py`): separazione netta tra codice di produzione pulito e script dimostrativo offline.
+6. **Localizzazione, orchestratore e demo separata** (`utils/i18n.py`, `locales/`, `main.py`, `demo.py`): separazione netta tra codice di produzione, simulazione offline e i18n multipiattaforma.

@@ -1,10 +1,10 @@
 """
-Passo 3: L'Agente Gianni (Multimodale: Foto -> Storia breve stile Gianni Rodari).
+Step 3: Agent Gianni (Multimodal: Photo -> Short fairy tale in the style of Gianni Rodari).
 
-Gianni dimostra due concetti fondamentali dell'AI generativa con Gemini:
-  1. Multimodalità: inviare insieme un'immagine (PIL.Image) e del testo.
-  2. System Instructions + Validazione: dare uno stile narrativo preciso e
-     controllare in Python che il vincolo delle 200 parole sia rispettato.
+Gianni demonstrates two core generative AI concepts with Gemini:
+  1. Multimodality: sending an image (`PIL.Image`) together with text.
+  2. System Instructions + Validation: enforcing a specific narrative style and
+     checking in Python that the 200-word limit is respected.
 """
 
 from __future__ import annotations
@@ -19,23 +19,23 @@ from PIL import Image
 
 from utils.i18n import t
 
-from .base import AgenteBase
+from .base import BaseAgent
 
 
 @dataclass
-class Storia:
-    """Rappresenta una storia con titolo, testo e conteggio parole."""
+class Story:
+    """Represents a story with title, body text, language, and word count."""
 
-    titolo: str
-    testo: str
-    lingua: str = "it"
+    title: str
+    text: str
+    language: str = "it"
 
     @property
-    def conteggio_parole(self) -> int:
-        return len(self.testo.split())
+    def word_count(self) -> int:
+        return len(self.text.split())
 
 
-ISTRUZIONI_GIANNI = """
+GIANNI_INSTRUCTIONS = """
 Sei Gianni, un narratore per bambini ispirato allo stile inconfondibile di Gianni Rodari
 (come nelle 'Favole al telefono' e nella 'Grammatica della fantasia').
 
@@ -54,111 +54,107 @@ Regole ferree per scrivere la storia:
 """.strip()
 
 
-def _separa_titolo_e_testo(
-    risposta_grezza: str,
-    titolo_default: str = "Una favola improvvisa",
+def split_title_and_body(
+    raw_response: str,
+    default_title: str = "Una favola improvvisa",
 ) -> tuple[str, str]:
-    """Divide la prima riga (titolo) dal resto del racconto."""
-    righe = [r.strip() for r in risposta_grezza.strip().splitlines()]
-    righe_non_vuote = [r for r in righe if r]
-    if not righe_non_vuote:
-        return titolo_default, ""
-    if len(righe_non_vuote) == 1:
-        return titolo_default, righe_non_vuote[0]
+    """Split the first non-empty line (title) from the rest of the story."""
+    lines = [line.strip() for line in raw_response.strip().splitlines()]
+    non_empty_lines = [line for line in lines if line]
+    if not non_empty_lines:
+        return default_title, ""
+    if len(non_empty_lines) == 1:
+        return default_title, non_empty_lines[0]
 
-    titolo = righe_non_vuote[0].lstrip("#").strip().strip('"').strip("*")
-    prima_idx = next(i for i, r in enumerate(righe) if r)
-    corpo = "\n".join(righe[prima_idx + 1 :]).strip()
-    return titolo, corpo
+    title = non_empty_lines[0].lstrip("#").strip().strip('"').strip("*")
+    first_idx = next(idx for idx, line in enumerate(lines) if line)
+    body = "\n".join(lines[first_idx + 1 :]).strip()
+    return title, body
 
 
-class AgenteGianni(AgenteBase):
-    """Agente creativo che trasforma una fotografia in una favola stile Rodari."""
+class GianniAgent(BaseAgent):
+    """Creative agent that turns a photograph into a Rodari-style fairy tale."""
 
     def __init__(
         self,
         client: Optional[genai.Client] = None,
-        modello: Optional[str] = None,
-        pausa_narrativa: float = 0.4,
+        model: Optional[str] = None,
+        narrative_pause: float = 0.4,
     ) -> None:
         super().__init__(
-            nome="Gianni",
-            ruolo=t("gianni_role"),
-            colore="cyan",
-            icona="✒️",
+            name="Gianni",
+            role=t("gianni_role"),
+            color="cyan",
+            icon="✒️",
             client=client,
-            modello=modello,
-            pausa_narrativa=pausa_narrativa,
+            model=model,
+            narrative_pause=narrative_pause,
         )
 
-    def scrivi_storia(
+    def write_story(
         self,
-        percorso_foto: str | Path,
-        max_parole: int = 200,
-    ) -> Storia:
-        """Osserva la foto indicata e inventa una storia breve (max 200 parole)."""
-        foto_path = Path(percorso_foto)
-        self.annuncia_inizio(
-            t("gianni_mission", max=max_parole)
-        )
+        photo_path: str | Path,
+        max_words: int = 200,
+    ) -> Story:
+        """Observe the given photograph and invent a short fairy tale (max 200 words)."""
+        resolved_photo = Path(photo_path)
+        self.announce_start(t("gianni_mission", max=max_words))
 
-        if not foto_path.exists():
-            raise FileNotFoundError(t("photo_missing", path=foto_path))
+        if not resolved_photo.exists():
+            raise FileNotFoundError(t("photo_missing", path=resolved_photo))
         if self.client is None:
             raise RuntimeError(t("gianni_client_missing"))
 
-        self.racconta(t("gianni_observing", name=foto_path.name))
+        self.narrate(t("gianni_observing", name=resolved_photo.name))
 
-        with Image.open(foto_path) as img:
-            immagine = img.copy()
+        with Image.open(resolved_photo) as img:
+            image = img.copy()
 
-        self.racconta(
-            t("gianni_writing")
-        )
+        self.narrate(t("gianni_writing"))
 
-        risposta = self.client.models.generate_content(
-            model=self.modello,
+        response = self.client.models.generate_content(
+            model=self.model,
             contents=[
                 (
                     "Osserva questa fotografia e inventa una breve favola originale "
-                    f"nello stile di Gianni Rodari di massimo {max_parole - 20} parole."
+                    f"nello stile di Gianni Rodari di massimo {max_words - 20} parole."
                 ),
-                immagine,
+                image,
             ],
             config=types.GenerateContentConfig(
-                system_instruction=ISTRUZIONI_GIANNI,
+                system_instruction=GIANNI_INSTRUCTIONS,
                 temperature=0.9,
             ),
         )
 
-        titolo, testo = _separa_titolo_e_testo(risposta.text or "")
-        storia = Storia(titolo=titolo, testo=testo, lingua="it")
+        title, text = split_title_and_body(response.text or "")
+        story = Story(title=title, text=text, language="it")
 
-        # Controllo didattico: verifichiamo che il limite di parole sia rispettato
-        if storia.conteggio_parole > max_parole:
-            self.racconta(
-                t("gianni_shortening", count=storia.conteggio_parole, max=max_parole)
+        # Educational check: verify that the word limit is respected
+        if story.word_count > max_words:
+            self.narrate(
+                t("gianni_shortening", count=story.word_count, max=max_words)
             )
-            risposta_breve = self.client.models.generate_content(
-                model=self.modello,
+            short_response = self.client.models.generate_content(
+                model=self.model,
                 contents=(
                     f"Riscrivi questa favola mantenendo titolo, stile di Gianni Rodari "
-                    f"e oggetti concreti, ma riducendola a MASSIMO {max_parole - 20} parole.\n\n"
-                    f"{storia.titolo}\n\n{storia.testo}"
+                    f"e oggetti concreti, ma riducendola a MASSIMO {max_words - 20} parole.\n\n"
+                    f"{story.title}\n\n{story.text}"
                 ),
                 config=types.GenerateContentConfig(
-                    system_instruction=ISTRUZIONI_GIANNI,
+                    system_instruction=GIANNI_INSTRUCTIONS,
                     temperature=0.7,
                 ),
             )
-            titolo, testo = _separa_titolo_e_testo(risposta_breve.text or "", storia.titolo)
-            storia = Storia(titolo=titolo, testo=testo, lingua="it")
+            title, text = split_title_and_body(short_response.text or "", story.title)
+            story = Story(title=title, text=text, language="it")
 
-        self.racconta(
-            t("gianni_finished", title=storia.titolo, count=storia.conteggio_parole)
+        self.narrate(
+            t("gianni_finished", title=story.title, count=story.word_count)
         )
-        self.annuncia_risultato(
-            t("gianni_result", count=storia.conteggio_parole),
-            f"[bold]{storia.titolo}[/bold]\n\n{storia.testo}",
+        self.announce_result(
+            t("gianni_result", count=story.word_count),
+            f"[bold]{story.title}[/bold]\n\n{story.text}",
         )
-        return storia
+        return story

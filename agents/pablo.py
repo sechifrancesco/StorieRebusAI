@@ -1,12 +1,12 @@
 """
-Passo 5: L'Agente Pablo (Illustratore e Impaginatore di libri per bambini).
+Step 5: Agent Pablo (Children's book illustrator and PDF layout designer).
 
-Pablo dimostra tre concetti utilissimi:
-  1. Structured Output (Pydantic + JSON): invece di fare sostituzioni fragili con
-     regex, chiediamo a Gemini di restituirci il testo con segnaposto puliti
-     `{{oggetto}}` e l'elenco ordinato degli oggetti trovati.
-  2. Gestione delle figurine (AI o icone pronte + cache su disco).
-  3. Generazione di un vero libricino stampabile (HTML + PDF A4).
+Pablo demonstrates three practical concepts:
+  1. Structured Output (Pydantic + JSON): instead of fragile regex replacements,
+     Gemini returns the text with clean `{{key}}` placeholders and an ordered list
+     of extracted objects.
+  2. Illustration management (AI-generated or ready-made icons with disk caching).
+  3. Generation of a printable picture book (HTML + A4 PDF).
 """
 
 from __future__ import annotations
@@ -18,49 +18,49 @@ from google import genai
 from google.genai import types
 from pydantic import BaseModel, Field
 
-from utils.icone import GestoreIcone
 from utils.i18n import t
-from utils.pdf_builder import SezioneLibro, VoceGlossario, costruisci_libro_html_e_pdf
+from utils.icone import IconManager
+from utils.pdf_builder import BookSection, GlossaryEntry, build_html_and_pdf_book
 
-from .base import AgenteBase
-from .gianni import Storia
+from .base import BaseAgent
+from .gianni import Story
 
 
-class OggettoEstratto(BaseModel):
-    """Un singolo nome comune di oggetto individuato da Pablo nel testo."""
+class ExtractedObject(BaseModel):
+    """A single concrete common object noun identified by Pablo in the text."""
 
-    chiave: str = Field(
+    key: str = Field(
         description=(
-            "Identificativo breve in minuscolo, senza spazi o accenti, "
-            "usato nel segnaposto {{chiave}} (es. 'treno', 'mela', 'cappello')."
+            "Short lowercase identifier without spaces or accents, "
+            "used in the {{key}} placeholder (e.g. 'treno', 'mela', 'cappello')."
         )
     )
-    etichetta: str = Field(
-        description="Il nome dell'oggetto nella lingua del testo (es. 'treno' oppure 'train')."
+    label: str = Field(
+        description="The object name in the language of the text (e.g. 'treno' or 'train')."
     )
-    descrizione_visiva: str = Field(
-        description="Breve descrizione in inglese per disegnare la figurina (es. 'a cute little red toy train')."
+    visual_description: str = Field(
+        description="Short English visual description for drawing the illustration (e.g. 'a cute little red toy train')."
     )
     emoji: str = Field(
-        description="Una singola emoji standard che rappresenta al meglio l'oggetto (es. '🚂', '🍎', '🎩')."
+        description="A single standard emoji that best represents the object (e.g. '🚂', '🍎', '🎩')."
     )
 
 
-class TestoAnnotato(BaseModel):
-    """Risposta strutturata che Gemini restituisce a Pablo."""
+class AnnotatedText(BaseModel):
+    """Structured response returned by Gemini to Pablo."""
 
-    testo_con_segnaposto: str = Field(
+    annotated_text: str = Field(
         description=(
-            "Il testo identico all'originale, ma in cui ogni nome comune concreto di "
-            "oggetto/animale/elemento raffigurabile è sostituito dal segnaposto {{chiave}}."
+            "The text identical to the original, with each concrete common object/animal/element "
+            "noun replaced by the {{key}} placeholder."
         )
     )
-    oggetti: List[OggettoEstratto] = Field(
-        description="Lista degli oggetti unici sostituiti nel testo."
+    objects: List[ExtractedObject] = Field(
+        description="List of unique objects replaced in the text."
     )
 
 
-ISTRUZIONI_PABLO = """
+PABLO_INSTRUCTIONS = """
 Sei Pablo, un illustratore di libri illustrati per bambini (in stile rebus / lettura facilitata).
 
 Il tuo compito:
@@ -73,142 +73,136 @@ Il tuo compito:
    aggettivi, verbi o nomi propri.
 4. Riscrivi il testo mantenendo esattamente la stessa punteggiatura, gli stessi paragrafi
    e tutte le altre parole identiche, sostituendo ciascun nome comune scelto con
-   {{chiave}} (es. 'un piccolo {{treno}} rosso').
+   {{key}} (es. 'un piccolo {{treno}} rosso').
 5. Usa la stessa chiave in minuscolo senza spazi né accenti se lo stesso oggetto
    compare più volte.
-6. Per ogni oggetto unico nella lista 'oggetti', fornisci anche una breve descrizione
+6. Per ogni oggetto unico nella lista 'objects', fornisci anche una breve descrizione
    visiva in inglese e la singola emoji più adatta.
 """.strip()
 
 
-class AgentePablo(AgenteBase):
-    """Agente illustratore che trasforma i nomi comuni di oggetti in immagini e crea il libro PDF."""
+class PabloAgent(BaseAgent):
+    """Illustrator agent that replaces common object nouns with icons and builds the PDF book."""
 
     def __init__(
         self,
         client: Optional[genai.Client] = None,
-        modello: Optional[str] = None,
-        modalita_immagini: str = "icone",
-        pausa_narrativa: float = 0.4,
+        model: Optional[str] = None,
+        image_mode: str = "icone",
+        narrative_pause: float = 0.4,
     ) -> None:
         super().__init__(
-            nome="Pablo",
-            ruolo=t("pablo_role"),
-            colore="magenta",
-            icona="🎨",
+            name="Pablo",
+            role=t("pablo_role"),
+            color="magenta",
+            icon="🎨",
             client=client,
-            modello=modello,
-            pausa_narrativa=pausa_narrativa,
+            model=model,
+            narrative_pause=narrative_pause,
         )
-        self.modalita_immagini = modalita_immagini
+        self.image_mode = image_mode
 
-    def _analizza_oggetti(self, storia: Storia) -> TestoAnnotato:
-        """Usa Gemini (Structured Output JSON) per sostituire i nomi comuni con {{chiave}}."""
-        etichetta_lingua_ui = t("italian") if storia.lingua == "it" else t("english")
-        nome_lingua_prompt = "italiano" if storia.lingua == "it" else "inglese"
-        self.racconta(
-            t("pablo_searching", lang=etichetta_lingua_ui)
-        )
+    def _extract_objects(self, story: Story) -> AnnotatedText:
+        """Use Gemini (Structured Output JSON) to replace common nouns with {{key}}."""
+        ui_language_label = t("italian") if story.language == "it" else t("english")
+        prompt_language_name = "italiano" if story.language == "it" else "inglese"
+        self.narrate(t("pablo_searching", lang=ui_language_label))
 
         if self.client is None:
             raise RuntimeError(t("pablo_client_missing"))
 
-        risposta = self.client.models.generate_content(
-            model=self.modello,
+        response = self.client.models.generate_content(
+            model=self.model,
             contents=(
-                f"Analizza questa storia in {nome_lingua_prompt} e sostituisci i nomi comuni "
-                f"concreti di oggetti con segnaposto {{{{chiave}}}}:\n\n{storia.testo}"
+                f"Analizza questa storia in {prompt_language_name} e sostituisci i nomi comuni "
+                f"concreti di oggetti con segnaposto {{{{key}}}}:\n\n{story.text}"
             ),
             config=types.GenerateContentConfig(
-                system_instruction=ISTRUZIONI_PABLO,
+                system_instruction=PABLO_INSTRUCTIONS,
                 response_mime_type="application/json",
-                response_schema=TestoAnnotato,
+                response_schema=AnnotatedText,
                 temperature=0.2,
             ),
         )
 
-        return TestoAnnotato.model_validate_json(risposta.text or "{}")
+        return AnnotatedText.model_validate_json(response.text or "{}")
 
-    def crea_libro_illustrato(
+    def create_illustrated_book(
         self,
-        storie: List[Tuple[str, Storia]],
-        cartella_output: Path,
-        percorso_foto: Optional[Path] = None,
-        consenti_rete: bool = True,
+        stories: List[Tuple[str, Story]],
+        output_dir: Path,
+        photo_path: Optional[Path] = None,
+        allow_network: bool = True,
     ) -> Tuple[Path, Path]:
         """
-        Prende una o più storie (es. italiana di Gianni e inglese di Wilson),
-        sostituisce i nomi comuni di oggetti con piccole immagini e genera
-        sia il file HTML didattico sia il PDF stampabile.
+        Take one or more stories (e.g. Gianni's Italian tale and Wilson's English
+        translation), replace concrete common nouns with small inline illustrations,
+        and generate both the educational HTML page and the printable PDF.
         """
-        self.annuncia_inizio(
-            t("pablo_mission")
-        )
+        self.announce_start(t("pablo_mission"))
 
-        cartella_output = Path(cartella_output)
-        gestore_icone = GestoreIcone(
-            cartella_cache=cartella_output / "cache_icone",
-            modalita=self.modalita_immagini,
+        output_dir = Path(output_dir)
+        icon_manager = IconManager(
+            cache_dir=output_dir / "cache_icone",
+            mode=self.image_mode,
             client=self.client,
         )
 
-        sezioni: List[SezioneLibro] = []
-        totale_oggetti = 0
+        sections: List[BookSection] = []
+        total_objects = 0
 
-        for etichetta_sezione, storia in storie:
-            annotato = self._analizza_oggetti(storia)
-            nomi_trovati = ", ".join(o.etichetta for o in annotato.oggetti)
-            self.racconta(
-                t("pablo_found", count=len(annotato.oggetti), names=nomi_trovati)
+        for section_label, story in stories:
+            annotated = self._extract_objects(story)
+            found_names = ", ".join(obj.label for obj in annotated.objects)
+            self.narrate(
+                t("pablo_found", count=len(annotated.objects), names=found_names)
             )
 
-            mappa_icone: Dict[str, Path] = {}
-            glossario: List[VoceGlossario] = []
+            icon_map: Dict[str, Path] = {}
+            glossary: List[GlossaryEntry] = []
 
-            self.racconta(
-                t("pablo_painting", mode=self.modalita_immagini)
-            )
-            for obj in annotato.oggetti:
-                chiave_norm = obj.chiave.lower().strip()
-                percorso_png = gestore_icone.ottieni_figurina(
-                    chiave=chiave_norm,
-                    descrizione_visiva=obj.descrizione_visiva,
+            self.narrate(t("pablo_painting", mode=self.image_mode))
+            for obj in annotated.objects:
+                normalized_key = obj.key.lower().strip()
+                png_path = icon_manager.get_illustration(
+                    key=normalized_key,
+                    visual_description=obj.visual_description,
                     emoji=obj.emoji,
-                    consenti_rete=consenti_rete,
+                    allow_network=allow_network,
                 )
-                mappa_icone[chiave_norm] = percorso_png
-                glossario.append(
-                    VoceGlossario(
-                        chiave=chiave_norm,
-                        etichetta=obj.etichetta,
-                        percorso_immagine=percorso_png,
+                icon_map[normalized_key] = png_path
+                glossary.append(
+                    GlossaryEntry(
+                        key=normalized_key,
+                        label=obj.label,
+                        image_path=png_path,
                     )
                 )
 
-            totale_oggetti += len(annotato.oggetti)
-            sezioni.append(
-                SezioneLibro(
-                    etichetta_sezione=etichetta_sezione,
-                    titolo=storia.titolo,
-                    testo_con_segnaposto=annotato.testo_con_segnaposto,
-                    mappa_icone=mappa_icone,
-                    glossario=glossario,
-                    lingua=storia.lingua,
+            total_objects += len(annotated.objects)
+            sections.append(
+                BookSection(
+                    section_label=section_label,
+                    title=story.title,
+                    annotated_text=annotated.annotated_text,
+                    icon_map=icon_map,
+                    glossary=glossary,
+                    language=story.language,
                 )
             )
 
-        self.racconta(t("pablo_layout"))
-        percorso_html, percorso_pdf = costruisci_libro_html_e_pdf(
-            cartella_output=cartella_output,
-            percorso_foto=percorso_foto,
-            sezioni=sezioni,
+        self.narrate(t("pablo_layout"))
+        html_path, pdf_path = build_html_and_pdf_book(
+            output_dir=output_dir,
+            photo_path=photo_path,
+            sections=sections,
         )
 
-        self.racconta(t("pablo_signed", count=totale_oggetti))
-        self.annuncia_risultato(
+        self.narrate(t("pablo_signed", count=total_objects))
+        self.announce_result(
             t("pablo_result"),
-            f"{t('pablo_pdf')} : [bold]{percorso_pdf}[/bold]\n"
-            f"{t('pablo_html')} : [bold]{percorso_html}[/bold]\n"
-            f"{t('pablo_cache')} : {cartella_output / 'cache_icone'}",
+            f"{t('pablo_pdf')} : [bold]{pdf_path}[/bold]\n"
+            f"{t('pablo_html')} : [bold]{html_path}[/bold]\n"
+            f"{t('pablo_cache')} : {output_dir / 'cache_icone'}",
         )
-        return percorso_html, percorso_pdf
+        return html_path, pdf_path

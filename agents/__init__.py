@@ -1,17 +1,17 @@
 """
-Pacchetto degli agenti Gemini (Gianni, Wilson e Pablo).
+Gemini agents package (Gianni, Wilson, and Pablo).
 """
 
-from .base import AgenteBase, crea_client_gemini, console
-from .gianni import AgenteGianni
-from .wilson import AgenteWilson
-from .pablo import AgentePablo
+from .base import BaseAgent, console, create_gemini_client
+from .gianni import GianniAgent
+from .pablo import PabloAgent
+from .wilson import WilsonAgent
 
 __all__ = [
-    "AgenteBase",
-    "crea_client_gemini",
+    "BaseAgent",
+    "create_gemini_client",
     "console",
-    "AgenteGianni",
-    "AgenteWilson",
-    "AgentePablo",
+    "GianniAgent",
+    "WilsonAgent",
+    "PabloAgent",
 ]

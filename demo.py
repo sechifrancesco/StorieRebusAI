@@ -1,11 +1,11 @@
 """
-Dimostrazione offline dei tre agenti (`demo.py`).
+Offline demonstration of the three agents (`demo.py`).
 
-Questo file è separato da `main.py` per mantenere il codice reale pulito e leggibile.
-Permette di provare il flusso narrativo a video e la generazione del libro illustrato
-HTML + PDF anche senza chiave API o connessione internet.
+Kept separate from `main.py` to keep the production pipeline clean and readable.
+Lets you preview the on-screen narrative flow and illustrated HTML + PDF book
+generation without an API key or internet connection.
 
-Uso:
+Usage:
   python demo.py
   python demo.py --veloce
 """
@@ -19,15 +19,15 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 from rich.panel import Panel
 
-from agents import AgenteGianni, AgentePablo, AgenteWilson, console
-from agents.gianni import Storia
-from agents.pablo import OggettoEstratto, TestoAnnotato
-from utils.i18n import configura_lingua_da_cli, imposta_lingua, lingue_disponibili, t
+from agents import GianniAgent, PabloAgent, WilsonAgent, console
+from agents.gianni import Story
+from agents.pablo import AnnotatedText, ExtractedObject
+from utils.i18n import available_languages, configure_language_from_cli, set_language, t
 
 
-STORIA_DEMO_IT = Storia(
-    titolo="Il treno che aveva dimenticato il cappello",
-    testo=(
+DEMO_STORY_IT = Story(
+    title="Il treno che aveva dimenticato il cappello",
+    text=(
         "Un mattino di primavera, un piccolo treno rosso si accorse di aver perso il suo "
         "cappello vicino a una grande casa gialla. Chiese subito aiuto a un gatto curioso "
         "che dormiva sopra una sedia di legno davanti al giardino.\n\n"
@@ -38,12 +38,12 @@ STORIA_DEMO_IT = Storia(
         "Con un fischio allegro, il treno lo rimise in testa e offrì a tutti un bel libro "
         "di favole per festeggiare."
     ),
-    lingua="it",
+    language="it",
 )
 
-STORIA_DEMO_EN = Storia(
-    titolo="The Train That Forgot Its Hat",
-    testo=(
+DEMO_STORY_EN = Story(
+    title="The Train That Forgot Its Hat",
+    text=(
         "One spring morning, a little red train realized it had lost its hat near a big "
         "yellow house. It immediately asked for help from a curious cat sleeping on a "
         "wooden chair in front of the garden.\n\n"
@@ -54,11 +54,11 @@ STORIA_DEMO_EN = Storia(
         "With a cheerful whistle, the train put it back on its head and offered everyone "
         "a lovely book of fairy tales to celebrate."
     ),
-    lingua="en",
+    language="en",
 )
 
-ANNOTAZIONE_DEMO_IT = TestoAnnotato(
-    testo_con_segnaposto=(
+DEMO_ANNOTATION_IT = AnnotatedText(
+    annotated_text=(
         "Un mattino di primavera, un piccolo {{treno}} rosso si accorse di aver perso il suo "
         "{{cappello}} vicino a una grande {{casa}} gialla. Chiese subito aiuto a un {{gatto}} curioso "
         "che dormiva sopra una {{sedia}} di legno davanti al giardino.\n\n"
@@ -69,25 +69,25 @@ ANNOTAZIONE_DEMO_IT = TestoAnnotato(
         "Con un fischio allegro, il {{treno}} lo rimise in testa e offrì a tutti un bel {{libro}} "
         "di favole per festeggiare."
     ),
-    oggetti=[
-        OggettoEstratto(chiave="treno", etichetta="treno", descrizione_visiva="a cute little red toy train", emoji="🚂"),
-        OggettoEstratto(chiave="cappello", etichetta="cappello", descrizione_visiva="a whimsical purple magician hat", emoji="🎩"),
-        OggettoEstratto(chiave="casa", etichetta="casa", descrizione_visiva="a cozy yellow house with red roof", emoji="🏠"),
-        OggettoEstratto(chiave="gatto", etichetta="gatto", descrizione_visiva="a friendly orange cat face", emoji="🐱"),
-        OggettoEstratto(chiave="sedia", etichetta="sedia", descrizione_visiva="a small wooden chair", emoji="🪑"),
-        OggettoEstratto(chiave="chiave", etichetta="chiave", descrizione_visiva="a shiny golden key", emoji="🔑"),
-        OggettoEstratto(chiave="mela", etichetta="mela", descrizione_visiva="a bright red apple with green leaf", emoji="🍎"),
-        OggettoEstratto(chiave="bicicletta", etichetta="bicicletta", descrizione_visiva="a light blue bicycle", emoji="🚲"),
-        OggettoEstratto(chiave="ombrello", etichetta="ombrello", descrizione_visiva="a colorful open umbrella", emoji="☂️"),
-        OggettoEstratto(chiave="nuvola", etichetta="nuvola", descrizione_visiva="a fluffy smiling blue cloud", emoji="☁️"),
-        OggettoEstratto(chiave="stella", etichetta="stella", descrizione_visiva="a bright golden five-pointed star", emoji="⭐"),
-        OggettoEstratto(chiave="luna", etichetta="luna", descrizione_visiva="a cheerful yellow crescent moon", emoji="🌙"),
-        OggettoEstratto(chiave="libro", etichetta="libro", descrizione_visiva="an open fairy tale storybook", emoji="📖"),
+    objects=[
+        ExtractedObject(key="treno", label="treno", visual_description="a cute little red toy train", emoji="🚂"),
+        ExtractedObject(key="cappello", label="cappello", visual_description="a whimsical purple magician hat", emoji="🎩"),
+        ExtractedObject(key="casa", label="casa", visual_description="a cozy yellow house with red roof", emoji="🏠"),
+        ExtractedObject(key="gatto", label="gatto", visual_description="a friendly orange cat face", emoji="🐱"),
+        ExtractedObject(key="sedia", label="sedia", visual_description="a small wooden chair", emoji="🪑"),
+        ExtractedObject(key="chiave", label="chiave", visual_description="a shiny golden key", emoji="🔑"),
+        ExtractedObject(key="mela", label="mela", visual_description="a bright red apple with green leaf", emoji="🍎"),
+        ExtractedObject(key="bicicletta", label="bicicletta", visual_description="a light blue bicycle", emoji="🚲"),
+        ExtractedObject(key="ombrello", label="ombrello", visual_description="a colorful open umbrella", emoji="☂️"),
+        ExtractedObject(key="nuvola", label="nuvola", visual_description="a fluffy smiling blue cloud", emoji="☁️"),
+        ExtractedObject(key="stella", label="stella", visual_description="a bright golden five-pointed star", emoji="⭐"),
+        ExtractedObject(key="luna", label="luna", visual_description="a cheerful yellow crescent moon", emoji="🌙"),
+        ExtractedObject(key="libro", label="libro", visual_description="an open fairy tale storybook", emoji="📖"),
     ],
 )
 
-ANNOTAZIONE_DEMO_EN = TestoAnnotato(
-    testo_con_segnaposto=(
+DEMO_ANNOTATION_EN = AnnotatedText(
+    annotated_text=(
         "One spring morning, a little red {{train}} realized it had lost its {{hat}} near a big "
         "yellow {{house}}. It immediately asked for help from a curious {{cat}} sleeping on a "
         "wooden {{chair}} in front of the garden.\n\n"
@@ -98,97 +98,93 @@ ANNOTAZIONE_DEMO_EN = TestoAnnotato(
         "With a cheerful whistle, the {{train}} put it back on its head and offered everyone "
         "a lovely {{book}} of fairy tales to celebrate."
     ),
-    oggetti=[
-        OggettoEstratto(chiave="train", etichetta="train", descrizione_visiva="a cute little red toy train", emoji="🚂"),
-        OggettoEstratto(chiave="hat", etichetta="hat", descrizione_visiva="a whimsical purple magician hat", emoji="🎩"),
-        OggettoEstratto(chiave="house", etichetta="house", descrizione_visiva="a cozy yellow house with red roof", emoji="🏠"),
-        OggettoEstratto(chiave="cat", etichetta="cat", descrizione_visiva="a friendly orange cat face", emoji="🐱"),
-        OggettoEstratto(chiave="chair", etichetta="chair", descrizione_visiva="a small wooden chair", emoji="🪑"),
-        OggettoEstratto(chiave="key", etichetta="key", descrizione_visiva="a shiny golden key", emoji="🔑"),
-        OggettoEstratto(chiave="apple", etichetta="apple", descrizione_visiva="a bright red apple with green leaf", emoji="🍎"),
-        OggettoEstratto(chiave="bicycle", etichetta="bicycle", descrizione_visiva="a light blue bicycle", emoji="🚲"),
-        OggettoEstratto(chiave="umbrella", etichetta="umbrella", descrizione_visiva="a colorful open umbrella", emoji="☂️"),
-        OggettoEstratto(chiave="cloud", etichetta="cloud", descrizione_visiva="a fluffy smiling blue cloud", emoji="☁️"),
-        OggettoEstratto(chiave="star", etichetta="star", descrizione_visiva="a bright golden five-pointed star", emoji="⭐"),
-        OggettoEstratto(chiave="moon", etichetta="moon", descrizione_visiva="a cheerful yellow crescent moon", emoji="🌙"),
-        OggettoEstratto(chiave="book", etichetta="book", descrizione_visiva="an open fairy tale storybook", emoji="📖"),
+    objects=[
+        ExtractedObject(key="train", label="train", visual_description="a cute little red toy train", emoji="🚂"),
+        ExtractedObject(key="hat", label="hat", visual_description="a whimsical purple magician hat", emoji="🎩"),
+        ExtractedObject(key="house", label="house", visual_description="a cozy yellow house with red roof", emoji="🏠"),
+        ExtractedObject(key="cat", label="cat", visual_description="a friendly orange cat face", emoji="🐱"),
+        ExtractedObject(key="chair", label="chair", visual_description="a small wooden chair", emoji="🪑"),
+        ExtractedObject(key="key", label="key", visual_description="a shiny golden key", emoji="🔑"),
+        ExtractedObject(key="apple", label="apple", visual_description="a bright red apple with green leaf", emoji="🍎"),
+        ExtractedObject(key="bicycle", label="bicycle", visual_description="a light blue bicycle", emoji="🚲"),
+        ExtractedObject(key="umbrella", label="umbrella", visual_description="a colorful open umbrella", emoji="☂️"),
+        ExtractedObject(key="cloud", label="cloud", visual_description="a fluffy smiling blue cloud", emoji="☁️"),
+        ExtractedObject(key="star", label="star", visual_description="a bright golden five-pointed star", emoji="⭐"),
+        ExtractedObject(key="moon", label="moon", visual_description="a cheerful yellow crescent moon", emoji="🌙"),
+        ExtractedObject(key="book", label="book", visual_description="an open fairy tale storybook", emoji="📖"),
     ],
 )
 
 
-class AgenteGianniDemo(AgenteGianni):
-    """Versione offline di Gianni che usa una favola di esempio."""
+class DemoGianniAgent(GianniAgent):
+    """Offline version of Gianni using a built-in sample fairy tale."""
 
-    def scrivi_storia(self, percorso_foto: str | Path, max_parole: int = 200) -> Storia:
-        foto_path = Path(percorso_foto)
-        self.annuncia_inizio(t("gianni_mission", max=max_parole))
-        self.racconta(t("gianni_observing", name=foto_path.name))
-        self.racconta(t("demo_gianni_imagining"))
-        self.racconta(
-            t("gianni_finished", title=STORIA_DEMO_IT.titolo, count=STORIA_DEMO_IT.conteggio_parole)
+    def write_story(self, photo_path: str | Path, max_words: int = 200) -> Story:
+        resolved_photo = Path(photo_path)
+        self.announce_start(t("gianni_mission", max=max_words))
+        self.narrate(t("gianni_observing", name=resolved_photo.name))
+        self.narrate(t("demo_gianni_imagining"))
+        self.narrate(
+            t("gianni_finished", title=DEMO_STORY_IT.title, count=DEMO_STORY_IT.word_count)
         )
-        self.annuncia_risultato(
-            t("gianni_result", count=STORIA_DEMO_IT.conteggio_parole),
-            f"[bold]{STORIA_DEMO_IT.titolo}[/bold]\n\n{STORIA_DEMO_IT.testo}",
+        self.announce_result(
+            t("gianni_result", count=DEMO_STORY_IT.word_count),
+            f"[bold]{DEMO_STORY_IT.title}[/bold]\n\n{DEMO_STORY_IT.text}",
         )
-        return STORIA_DEMO_IT
+        return DEMO_STORY_IT
 
 
-class AgenteWilsonDemo(AgenteWilson):
-    """Versione offline di Wilson che usa la traduzione di esempio."""
+class DemoWilsonAgent(WilsonAgent):
+    """Offline version of Wilson using a built-in sample translation."""
 
-    def traduci_in_inglese(self, storia_it: Storia) -> Storia:
-        self.annuncia_inizio(t("wilson_mission"))
-        self.racconta(t("wilson_received", title=storia_it.titolo))
-        self.racconta(t("demo_wilson_bridge"))
-        self.racconta(
-            t("wilson_finished", title=STORIA_DEMO_EN.titolo)
+    def translate_to_english(self, italian_story: Story) -> Story:
+        self.announce_start(t("wilson_mission"))
+        self.narrate(t("wilson_received", title=italian_story.title))
+        self.narrate(t("demo_wilson_bridge"))
+        self.narrate(t("wilson_finished", title=DEMO_STORY_EN.title))
+        self.announce_result(
+            t("wilson_result", count=DEMO_STORY_EN.word_count),
+            f"[bold]{DEMO_STORY_EN.title}[/bold]\n\n{DEMO_STORY_EN.text}",
         )
-        self.annuncia_risultato(
-            t("wilson_result", count=STORIA_DEMO_EN.conteggio_parole),
-            f"[bold]{STORIA_DEMO_EN.titolo}[/bold]\n\n{STORIA_DEMO_EN.testo}",
-        )
-        return STORIA_DEMO_EN
+        return DEMO_STORY_EN
 
 
-class AgentePabloDemo(AgentePablo):
-    """Versione offline di Pablo che usa le annotazioni precompilate."""
+class DemoPabloAgent(PabloAgent):
+    """Offline version of Pablo using precompiled object annotations."""
 
-    def _analizza_oggetti(self, storia: Storia) -> TestoAnnotato:
-        etichetta_lingua = t("italian") if storia.lingua == "it" else t("english")
-        self.racconta(
-            t("pablo_searching", lang=etichetta_lingua)
-        )
-        return ANNOTAZIONE_DEMO_IT if storia.lingua == "it" else ANNOTAZIONE_DEMO_EN
+    def _extract_objects(self, story: Story) -> AnnotatedText:
+        language_label = t("italian") if story.language == "it" else t("english")
+        self.narrate(t("pablo_searching", lang=language_label))
+        return DEMO_ANNOTATION_IT if story.language == "it" else DEMO_ANNOTATION_EN
 
 
-def crea_foto_esempio(destinazione: Path) -> Path:
-    """Crea una semplice cartolina illustrata locale per la demo offline."""
-    destinazione.parent.mkdir(parents=True, exist_ok=True)
+def create_sample_photo(destination: Path) -> Path:
+    """Create a simple local illustrated postcard for the offline demo."""
+    destination.parent.mkdir(parents=True, exist_ok=True)
     img = Image.new("RGB", (640, 360), "#dbeafe")
-    d = ImageDraw.Draw(img)
+    draw = ImageDraw.Draw(img)
 
-    d.rectangle((0, 240, 640, 360), fill="#86efac")
-    d.ellipse((500, 36, 588, 124), fill="#fde047", outline="#eab308", width=4)
-    d.ellipse((90, 50, 165, 105), fill="#ffffff")
-    d.ellipse((135, 36, 215, 100), fill="#ffffff")
-    d.ellipse((185, 55, 250, 105), fill="#ffffff")
-    d.rectangle((80, 155, 200, 255), fill="#fef08a", outline="#a16207", width=4)
-    d.polygon([(65, 160), (140, 95), (215, 160)], fill="#ef4444", outline="#991b1b")
-    d.rectangle((124, 200, 156, 255), fill="#92400e")
-    d.rounded_rectangle((310, 185, 490, 245), radius=12, fill="#ef4444", outline="#7f1d1d", width=4)
-    d.rounded_rectangle((415, 145, 480, 188), radius=8, fill="#f87171", outline="#7f1d1d", width=4)
-    d.rectangle((332, 150, 356, 185), fill="#334155")
+    draw.rectangle((0, 240, 640, 360), fill="#86efac")
+    draw.ellipse((500, 36, 588, 124), fill="#fde047", outline="#eab308", width=4)
+    draw.ellipse((90, 50, 165, 105), fill="#ffffff")
+    draw.ellipse((135, 36, 215, 100), fill="#ffffff")
+    draw.ellipse((185, 55, 250, 105), fill="#ffffff")
+    draw.rectangle((80, 155, 200, 255), fill="#fef08a", outline="#a16207", width=4)
+    draw.polygon([(65, 160), (140, 95), (215, 160)], fill="#ef4444", outline="#991b1b")
+    draw.rectangle((124, 200, 156, 255), fill="#92400e")
+    draw.rounded_rectangle((310, 185, 490, 245), radius=12, fill="#ef4444", outline="#7f1d1d", width=4)
+    draw.rounded_rectangle((415, 145, 480, 188), radius=8, fill="#f87171", outline="#7f1d1d", width=4)
+    draw.rectangle((332, 150, 356, 185), fill="#334155")
     for x in (345, 405, 460):
-        d.ellipse((x - 18, 228, x + 18, 264), fill="#1e293b", outline="#0f172a", width=3)
+        draw.ellipse((x - 18, 228, x + 18, 264), fill="#1e293b", outline="#0f172a", width=3)
 
-    img.save(destinazione, format="PNG")
-    return destinazione
+    img.save(destination, format="PNG")
+    return destination
 
 
 def main() -> int:
-    lingua_iniziale = configura_lingua_da_cli()
-    lingue = list(lingue_disponibili())
+    initial_language = configure_language_from_cli()
+    languages = list(available_languages())
 
     parser = argparse.ArgumentParser(description=t("demo_description"))
     parser.add_argument(
@@ -198,21 +194,22 @@ def main() -> int:
     )
     parser.add_argument(
         "--veloce",
+        dest="fast",
         action="store_true",
         help=t("veloce_help"),
     )
     parser.add_argument(
         "--lang",
         type=str.lower,
-        choices=lingue,
+        choices=languages,
         default=None,
-        help=t("lang_help", langs=", ".join(lingue)),
+        help=t("lang_help", langs=", ".join(languages)),
     )
     args = parser.parse_args()
-    imposta_lingua(args.lang or lingua_iniziale)
+    set_language(args.lang or initial_language)
 
-    cartella_output = Path(args.output)
-    pausa = 0.0 if args.veloce else 0.45
+    output_dir = Path(args.output)
+    pause = 0.0 if args.fast else 0.45
 
     console.print(
         Panel(
@@ -223,35 +220,35 @@ def main() -> int:
         )
     )
 
-    percorso_foto = crea_foto_esempio(cartella_output / "foto_esempio.png")
+    photo_path = create_sample_photo(output_dir / "foto_esempio.png")
 
-    gianni = AgenteGianniDemo(pausa_narrativa=pausa)
-    wilson = AgenteWilsonDemo(pausa_narrativa=pausa)
-    pablo = AgentePabloDemo(pausa_narrativa=pausa)
+    gianni = DemoGianniAgent(narrative_pause=pause)
+    wilson = DemoWilsonAgent(narrative_pause=pause)
+    pablo = DemoPabloAgent(narrative_pause=pause)
 
     console.print(f"\n[bold]{t('intro')}[/bold]")
-    gianni.presentati()
-    wilson.presentati()
-    pablo.presentati()
+    gianni.introduce()
+    wilson.introduce()
+    pablo.introduce()
 
-    storia_it = gianni.scrivi_storia(percorso_foto)
-    storia_en = wilson.traduci_in_inglese(storia_it)
-    percorso_html, percorso_pdf = pablo.crea_libro_illustrato(
-        storie=[
-            (t("italian_version"), storia_it),
-            (t("english_version"), storia_en),
+    story_it = gianni.write_story(photo_path)
+    story_en = wilson.translate_to_english(story_it)
+    html_path, pdf_path = pablo.create_illustrated_book(
+        stories=[
+            (t("italian_version"), story_it),
+            (t("english_version"), story_en),
         ],
-        cartella_output=cartella_output,
-        percorso_foto=percorso_foto,
-        consenti_rete=False,
+        output_dir=output_dir,
+        photo_path=photo_path,
+        allow_network=False,
     )
 
     console.print()
     console.print(
         Panel(
             f"[bold green]{t('demo_completed')}[/bold green]\n\n"
-            f"• {t('demo_pdf')} : [bold]{percorso_pdf.resolve()}[/bold]\n"
-            f"• {t('html_path')} : [bold]{percorso_html.resolve()}[/bold]",
+            f"• {t('demo_pdf')} : [bold]{pdf_path.resolve()}[/bold]\n"
+            f"• {t('html_path')} : [bold]{html_path.resolve()}[/bold]",
             title=t("demo_end"),
             border_style="green",
             expand=False,

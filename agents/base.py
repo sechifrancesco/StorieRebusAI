@@ -1,12 +1,12 @@
 """
-Passo 2: Classe base condivisa da tutti gli agenti e "Narratore a video".
+Step 2: Shared base class for all agents and on-screen narrator.
 
-Ogni agente del nostro progetto (Gianni, Wilson e Pablo) eredita da `AgenteBase`.
-In questo modo tutti condividono:
-  - un nome, un ruolo, un colore e un'icona distintiva;
-  - il metodo `racconta(...)` che mostra a video cosa sta facendo l'agente
-    come se fosse il capitolo di una favola;
-  - il collegamento al client ufficiale di Google Gemini (`google-genai`).
+Every agent in this project (Gianni, Wilson, and Pablo) inherits from `BaseAgent`.
+This gives all agents:
+  - a distinctive name, role, color, and icon;
+  - the `narrate(...)` method that prints what the agent is doing on screen
+    like a chapter of a fairy tale;
+  - a shared connection to the official Google Gemini client (`google-genai`).
 """
 
 from __future__ import annotations
@@ -24,14 +24,14 @@ from rich.text import Text
 
 from utils.i18n import t
 
-# Console condivisa da tutto il progetto per stampare testo formattato e leggibile.
+# Shared console used across the project for formatted, readable terminal output.
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
 console = Console()
 
 
-def crea_client_gemini() -> genai.Client:
-    """Carica il file .env e inizializza il client ufficiale di Google Gemini."""
+def create_gemini_client() -> genai.Client:
+    """Load the .env file and initialize the official Google Gemini client."""
     load_dotenv()
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
 
@@ -41,67 +41,67 @@ def crea_client_gemini() -> genai.Client:
     return genai.Client(api_key=api_key)
 
 
-class AgenteBase:
-    """Classe base per creare agenti Gemini che raccontano il proprio lavoro."""
+class BaseAgent:
+    """Base class for Gemini agents that narrate their own work."""
 
     def __init__(
         self,
-        nome: str,
-        ruolo: str,
-        colore: str,
-        icona: str,
+        name: str,
+        role: str,
+        color: str,
+        icon: str,
         client: Optional[genai.Client] = None,
-        modello: Optional[str] = None,
-        pausa_narrativa: float = 0.4,
+        model: Optional[str] = None,
+        narrative_pause: float = 0.4,
     ) -> None:
-        self.nome = nome
-        self.ruolo = ruolo
-        self.colore = colore
-        self.icona = icona
+        self.name = name
+        self.role = role
+        self.color = color
+        self.icon = icon
         self.client = client
-        self.modello = modello or os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
-        self.pausa_narrativa = pausa_narrativa
+        self.model = model or os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+        self.narrative_pause = narrative_pause
 
-    def racconta(self, azione: str) -> None:
+    def narrate(self, action: str) -> None:
         """
-        Stampa a video l'operazione in corso in forma di racconto.
-        Esempio:
-          "L'agente Gianni sta osservando con coraggio la fotografia..."
+        Print the ongoing operation on screen in a storytelling style.
+        Example:
+          "Agent Gianni is observing the photograph with great curiosity..."
         """
-        testo = Text()
-        testo.append(f"{self.icona} ", style="bold")
-        testo.append(f"{t('agent_prefix')} {self.nome}", style=f"bold {self.colore}")
-        testo.append(f" {azione}", style="white")
-        console.print(testo)
+        text = Text()
+        text.append(f"{self.icon} ", style="bold")
+        text.append(f"{t('agent_prefix')} {self.name}", style=f"bold {self.color}")
+        text.append(f" {action}", style="white")
+        console.print(text)
 
-        if self.pausa_narrativa > 0:
-            time.sleep(self.pausa_narrativa)
+        if self.narrative_pause > 0:
+            time.sleep(self.narrative_pause)
 
-    def annuncia_inizio(self, missione: str) -> None:
-        """Mostra un riquadro di apertura quando l'agente entra in scena."""
+    def announce_start(self, mission: str) -> None:
+        """Display an opening panel when the agent enters the scene."""
         console.print()
         console.print(
             Panel(
-                f"[bold {self.colore}]{t('agent')} {self.nome}[/bold {self.colore}] — [italic]{self.ruolo}[/italic]\n"
-                f"{t('mission')}: {missione}",
-                border_style=self.colore,
+                f"[bold {self.color}]{t('agent')} {self.name}[/bold {self.color}] — [italic]{self.role}[/italic]\n"
+                f"{t('mission')}: {mission}",
+                border_style=self.color,
                 expand=False,
             )
         )
-        if self.pausa_narrativa > 0:
-            time.sleep(self.pausa_narrativa)
+        if self.narrative_pause > 0:
+            time.sleep(self.narrative_pause)
 
-    def annuncia_risultato(self, titolo: str, contenuto: str) -> None:
-        """Mostra in un riquadro pulito il risultato prodotto dall'agente."""
+    def announce_result(self, title: str, content: str) -> None:
+        """Display the result produced by the agent in a clean panel."""
         console.print(
             Panel(
-                contenuto.strip(),
-                title=f"{self.icona} {titolo}",
-                border_style=self.colore,
+                content.strip(),
+                title=f"{self.icon} {title}",
+                border_style=self.color,
                 padding=(1, 2),
             )
         )
 
-    def presentati(self) -> None:
-        """Utile a scopo didattico per far presentare gli agenti all'avvio."""
-        self.racconta(t("bow", role=self.ruolo))
+    def introduce(self) -> None:
+        """Educational helper to introduce the agents at startup."""
+        self.narrate(t("bow", role=self.role))

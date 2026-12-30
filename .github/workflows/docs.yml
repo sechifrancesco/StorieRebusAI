@@ -1,0 +1,91 @@
+name: Deploy Multilingual Docs
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "README.md"
+      - "docs/**"
+      - "mkdocs.yml"
+      - ".github/workflows/docs.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install MkDocs Material and i18n plugin
+        run: pip install mkdocs-material mkdocs-static-i18n
+
+      - name: Prepare localized index pages from README files
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+
+          def strip_github_switcher(text: str) -> str:
+              lines = text.splitlines()
+              if lines and lines[0].startswith("> 🌐"):
+                  lines = lines[1:]
+                  while lines and not lines[0].strip():
+                      lines = lines[1:]
+              return "\n".join(lines) + "\n"
+
+          en_text = strip_github_switcher(Path("README.md").read_text(encoding="utf-8"))
+          en_text = en_text.replace(
+              "- [Project study guide (English)](docs/study_guide.en.md) · [Piano didattico (Italiano)](docs/study_guide.it.md)",
+              "- [Project study guide](study_guide.md)",
+          )
+          Path("docs/index.en.md").write_text(en_text, encoding="utf-8")
+
+          it_source = Path("docs/README.it.md")
+          it_text = strip_github_switcher(it_source.read_text(encoding="utf-8"))
+          it_text = it_text.replace(
+              "- [Piano didattico del progetto (Italiano)](study_guide.it.md) · [Study Guide (English)](study_guide.en.md)",
+              "- [Piano didattico del progetto](study_guide.md)",
+          )
+          Path("docs/index.it.md").write_text(it_text, encoding="utf-8")
+          it_source.unlink()
+
+          for guide in Path("docs").glob("study_guide.*.md"):
+              guide.write_text(
+                  strip_github_switcher(guide.read_text(encoding="utf-8")),
+                  encoding="utf-8",
+              )
+          PY
+
+      - name: Build static site
+        run: mkdocs build --strict
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

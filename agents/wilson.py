@@ -1,8 +1,8 @@
 """
-Passo 4: L'Agente Wilson (Traduttore creativo italiano -> inglese).
+Step 4: Agent Wilson (Creative translator Italian -> English).
 
-Wilson dimostra il principio di "chaining" (catena di agenti):
-riceve l'output di Gianni e lo trasforma in inglese conservando il tono fiabesco.
+Wilson demonstrates agent chaining: it receives Gianni's output and translates it
+into English while preserving the fairy-tale tone.
 """
 
 from __future__ import annotations
@@ -14,11 +14,11 @@ from google.genai import types
 
 from utils.i18n import t
 
-from .base import AgenteBase
-from .gianni import Storia, _separa_titolo_e_testo
+from .base import BaseAgent
+from .gianni import Story, split_title_and_body
 
 
-ISTRUZIONI_WILSON = """
+WILSON_INSTRUCTIONS = """
 Sei Wilson, un traduttore letterario specializzato in libri illustrati per bambini.
 Il tuo compito è tradurre una breve favola dall'italiano all'inglese.
 
@@ -34,60 +34,56 @@ Regole:
 """.strip()
 
 
-class AgenteWilson(AgenteBase):
-    """Agente traduttore che porta la favola in lingua inglese."""
+class WilsonAgent(BaseAgent):
+    """Translator agent that renders the fairy tale into English."""
 
     def __init__(
         self,
         client: Optional[genai.Client] = None,
-        modello: Optional[str] = None,
-        pausa_narrativa: float = 0.4,
+        model: Optional[str] = None,
+        narrative_pause: float = 0.4,
     ) -> None:
         super().__init__(
-            nome="Wilson",
-            ruolo=t("wilson_role"),
-            colore="green",
-            icona="🌍",
+            name="Wilson",
+            role=t("wilson_role"),
+            color="green",
+            icon="🌍",
             client=client,
-            modello=modello,
-            pausa_narrativa=pausa_narrativa,
+            model=model,
+            narrative_pause=narrative_pause,
         )
 
-    def traduci_in_inglese(self, storia_it: Storia) -> Storia:
-        """Traduce in inglese la storia ricevuta in ingresso."""
-        self.annuncia_inizio(t("wilson_mission"))
-        self.racconta(t("wilson_received", title=storia_it.titolo))
+    def translate_to_english(self, italian_story: Story) -> Story:
+        """Translate the incoming Italian story into English."""
+        self.announce_start(t("wilson_mission"))
+        self.narrate(t("wilson_received", title=italian_story.title))
 
         if self.client is None:
             raise RuntimeError(t("wilson_client_missing"))
 
-        self.racconta(
-            t("wilson_translating")
-        )
+        self.narrate(t("wilson_translating"))
 
-        risposta = self.client.models.generate_content(
-            model=self.modello,
+        response = self.client.models.generate_content(
+            model=self.model,
             contents=(
                 "Traduci in inglese questa breve favola per bambini:\n\n"
-                f"{storia_it.titolo}\n\n{storia_it.testo}"
+                f"{italian_story.title}\n\n{italian_story.text}"
             ),
             config=types.GenerateContentConfig(
-                system_instruction=ISTRUZIONI_WILSON,
+                system_instruction=WILSON_INSTRUCTIONS,
                 temperature=0.4,
             ),
         )
 
-        titolo_en, testo_en = _separa_titolo_e_testo(
-            risposta.text or "",
-            titolo_default="A Sudden Fairy Tale",
+        title_en, text_en = split_title_and_body(
+            response.text or "",
+            default_title="A Sudden Fairy Tale",
         )
-        storia_en = Storia(titolo=titolo_en, testo=testo_en, lingua="en")
+        english_story = Story(title=title_en, text=text_en, language="en")
 
-        self.racconta(
-            t("wilson_finished", title=storia_en.titolo)
+        self.narrate(t("wilson_finished", title=english_story.title))
+        self.announce_result(
+            t("wilson_result", count=english_story.word_count),
+            f"[bold]{english_story.title}[/bold]\n\n{english_story.text}",
         )
-        self.annuncia_risultato(
-            t("wilson_result", count=storia_en.conteggio_parole),
-            f"[bold]{storia_en.titolo}[/bold]\n\n{storia_en.testo}",
-        )
-        return storia_en
+        return english_story
