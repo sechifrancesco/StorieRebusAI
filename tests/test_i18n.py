@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import json
 from pathlib import Path
 from string import Formatter
@@ -48,6 +49,38 @@ class TestJsonCatalogs(unittest.TestCase):
                     _extract_placeholders(reference[key]),
                     f"Mismatched placeholders for '{key}' in '{code}'",
                 )
+
+    def test_codebase_keys_match_catalog_with_no_missing_or_unused_keys(self) -> None:
+        project_root = i18n.LOCALES_DIR.parent
+        used_keys: set[str] = set()
+
+        for py_file in project_root.rglob("*.py"):
+            if ".venv" in py_file.parts or "tests" in py_file.parts:
+                continue
+            tree = ast.parse(py_file.read_text(encoding="utf-8"))
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.Call):
+                    continue
+                func_name = (
+                    node.func.id
+                    if isinstance(node.func, ast.Name)
+                    else node.func.attr
+                    if isinstance(node.func, ast.Attribute)
+                    else None
+                )
+                if func_name in ("t", "t_for_language") and node.args:
+                    first_arg = node.args[0]
+                    if isinstance(first_arg, ast.Constant) and isinstance(first_arg.value, str):
+                        used_keys.add(first_arg.value)
+
+        catalog_keys = set(
+            json.loads((i18n.LOCALES_DIR / "it.json").read_text(encoding="utf-8")).keys()
+        )
+        missing_in_catalog = used_keys - catalog_keys
+        unused_in_code = catalog_keys - used_keys
+
+        self.assertEqual(missing_in_catalog, set(), f"Keys used in code but missing from JSON: {missing_in_catalog}")
+        self.assertEqual(unused_in_code, set(), f"Unused keys in JSON catalogs: {unused_in_code}")
 
 
 class TestLanguageDetection(unittest.TestCase):

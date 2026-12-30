@@ -66,7 +66,7 @@ def split_title_and_body(
     if len(non_empty_lines) == 1:
         return default_title, non_empty_lines[0]
 
-    title = non_empty_lines[0].lstrip("#").strip().strip('"').strip("*")
+    title = non_empty_lines[0].lstrip("#").strip(' "*')
     first_idx = next(idx for idx, line in enumerate(lines) if line)
     body = "\n".join(lines[first_idx + 1 :]).strip()
     return title, body
