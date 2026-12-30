@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 import json
 from pathlib import Path
+import re
 from string import Formatter
 import tempfile
 import unittest
@@ -72,6 +73,17 @@ class TestJsonCatalogs(unittest.TestCase):
                     first_arg = node.args[0]
                     if isinstance(first_arg, ast.Constant) and isinstance(first_arg.value, str):
                         used_keys.add(first_arg.value)
+
+        # Also scan web frontend HTML attributes and JS tr(...) lookups
+        index_html = project_root / "web" / "static" / "index.html"
+        if index_html.exists():
+            html_src = index_html.read_text(encoding="utf-8")
+            used_keys.update(re.findall(r'data-i18n(?:-placeholder)?="([^"]+)"', html_src))
+
+        app_js = project_root / "web" / "static" / "app.js"
+        if app_js.exists():
+            js_src = app_js.read_text(encoding="utf-8")
+            used_keys.update(re.findall(r'\btr\(\s*["\']([^"\']+)["\']\s*\)', js_src))
 
         catalog_keys = set(
             json.loads((i18n.LOCALES_DIR / "it.json").read_text(encoding="utf-8")).keys()

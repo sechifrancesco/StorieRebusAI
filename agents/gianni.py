@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
+from typing import Callable, Optional
 
 from google import genai
 from google.genai import types
@@ -19,7 +19,7 @@ from PIL import Image
 
 from utils.i18n import t
 
-from .base import BaseAgent
+from .base import AgentEvent, BaseAgent
 
 
 @dataclass
@@ -80,6 +80,8 @@ class GianniAgent(BaseAgent):
         client: Optional[genai.Client] = None,
         model: Optional[str] = None,
         narrative_pause: float = 0.4,
+        on_event: Optional[Callable[[AgentEvent], None]] = None,
+        emit_console: bool = True,
     ) -> None:
         super().__init__(
             name="Gianni",
@@ -89,6 +91,8 @@ class GianniAgent(BaseAgent):
             client=client,
             model=model,
             narrative_pause=narrative_pause,
+            on_event=on_event,
+            emit_console=emit_console,
         )
 
     def write_story(

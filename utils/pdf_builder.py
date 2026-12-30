@@ -9,7 +9,9 @@ Printable illustrated book builder in dual format:
 
 from __future__ import annotations
 
+import base64
 import html
+import mimetypes
 import os
 import re
 from dataclasses import dataclass
@@ -86,10 +88,21 @@ def _proportional_size_pt(
         return height_pt, height_pt
 
 
+def _image_src_for_html(path: Path, html_dir: Path, embed_images: bool) -> str:
+    """Return either a base64 data URI or a POSIX relative path for an HTML <img> tag."""
+    if embed_images:
+        mime_type, _ = mimetypes.guess_type(path.name)
+        mime_type = mime_type or "image/png"
+        encoded = base64.b64encode(path.read_bytes()).decode("ascii")
+        return f"data:{mime_type};base64,{encoded}"
+    return os.path.relpath(path, start=html_dir).replace("\\", "/")
+
+
 def _replace_placeholders_for_html(
     paragraph: str,
     icon_map: Dict[str, Path],
     html_dir: Path,
+    embed_images: bool = False,
 ) -> str:
     """Replace {{object}} placeholders with inline HTML <img> tags."""
     parts: List[str] = []
@@ -99,10 +112,10 @@ def _replace_placeholders_for_html(
         key = match.group(1).strip().lower()
         path = icon_map.get(key)
         if path and path.exists():
-            rel_path = os.path.relpath(path, start=html_dir).replace("\\", "/")
+            src = _image_src_for_html(path, html_dir, embed_images)
             alt = html.escape(key)
             parts.append(
-                f'<img class="figurina" src="{rel_path}" alt="{alt}" title="{alt}" />'
+                f'<img class="figurina" src="{src}" alt="{alt}" title="{alt}" />'
             )
         else:
             parts.append(html.escape(key))
@@ -141,16 +154,17 @@ def _generate_html(
     html_path: Path,
     photo_path: Optional[Path],
     sections: List[BookSection],
+    embed_images: bool = False,
 ) -> None:
     """Create the printable HTML page styled like a children's storybook."""
     html_dir = html_path.parent
 
     photo_block = ""
     if photo_path and photo_path.exists():
-        rel_photo = os.path.relpath(photo_path, start=html_dir).replace("\\", "/")
+        photo_src = _image_src_for_html(photo_path, html_dir, embed_images)
         photo_block = f"""
         <figure class="copertina">
-          <img src="{rel_photo}" alt="{html.escape(t('html_photo_alt'))}" />
+          <img src="{photo_src}" alt="{html.escape(t('html_photo_alt'))}" />
           <figcaption>{html.escape(t('html_photo_caption'))}</figcaption>
         </figure>
         """
@@ -159,15 +173,20 @@ def _generate_html(
     for section in sections:
         html_paragraphs = []
         for paragraph in [line.strip() for line in section.annotated_text.split("\n") if line.strip()]:
-            content = _replace_placeholders_for_html(paragraph, section.icon_map, html_dir)
+            content = _replace_placeholders_for_html(
+                paragraph,
+                section.icon_map,
+                html_dir,
+                embed_images=embed_images,
+            )
             html_paragraphs.append(f"<p>{content}</p>")
 
         html_entries = []
         for entry in section.glossary:
-            rel_path = os.path.relpath(entry.image_path, start=html_dir).replace("\\", "/")
+            entry_src = _image_src_for_html(entry.image_path, html_dir, embed_images)
             html_entries.append(
                 f'<div class="voce-glossario">'
-                f'<img src="{rel_path}" alt="{html.escape(entry.label)}" />'
+                f'<img src="{entry_src}" alt="{html.escape(entry.label)}" />'
                 f'<span>{html.escape(entry.label)}</span>'
                 f"</div>"
             )
@@ -497,10 +516,11 @@ def build_html_and_pdf_book(
     photo_path: Optional[Path],
     sections: List[BookSection],
     base_name: str = "libro_illustrato",
+    embed_html_images: bool = False,
 ) -> Tuple[Path, Path]:
     """
     Generate both printable output files:
-      - `<base_name>.html` (easy to inspect and print from a browser)
+      - `<base_name>.html` (easy to inspect and print from a browser; standalone if `embed_html_images=True`)
       - `<base_name>.pdf`  (ready to print immediately in A4 format)
     """
     output_dir = Path(output_dir)
@@ -509,7 +529,7 @@ def build_html_and_pdf_book(
     html_path = output_dir / f"{base_name}.html"
     pdf_path = output_dir / f"{base_name}.pdf"
 
-    _generate_html(html_path, photo_path, sections)
+    _generate_html(html_path, photo_path, sections, embed_images=embed_html_images)
     _generate_pdf(pdf_path, photo_path, sections)
 
     return html_path, pdf_path

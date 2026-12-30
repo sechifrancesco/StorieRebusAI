@@ -12,7 +12,7 @@ Pablo demonstrates three practical concepts:
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
 
 from google import genai
 from google.genai import types
@@ -22,7 +22,7 @@ from utils.i18n import t
 from utils.icone import IconManager
 from utils.pdf_builder import BookSection, GlossaryEntry, build_html_and_pdf_book
 
-from .base import BaseAgent
+from .base import AgentEvent, BaseAgent
 from .gianni import Story
 
 
@@ -90,6 +90,8 @@ class PabloAgent(BaseAgent):
         model: Optional[str] = None,
         image_mode: str = "icone",
         narrative_pause: float = 0.4,
+        on_event: Optional[Callable[[AgentEvent], None]] = None,
+        emit_console: bool = True,
     ) -> None:
         super().__init__(
             name="Pablo",
@@ -99,6 +101,8 @@ class PabloAgent(BaseAgent):
             client=client,
             model=model,
             narrative_pause=narrative_pause,
+            on_event=on_event,
+            emit_console=emit_console,
         )
         self.image_mode = image_mode
 
@@ -133,6 +137,7 @@ class PabloAgent(BaseAgent):
         output_dir: Path,
         photo_path: Optional[Path] = None,
         allow_network: bool = True,
+        embed_html_images: bool = False,
     ) -> Tuple[Path, Path]:
         """
         Take one or more stories (e.g. Gianni's Italian tale and Wilson's English
@@ -196,6 +201,7 @@ class PabloAgent(BaseAgent):
             output_dir=output_dir,
             photo_path=photo_path,
             sections=sections,
+            embed_html_images=embed_html_images,
         )
 
         self.narrate(t("pablo_signed", count=total_objects))

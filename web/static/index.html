@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StorieRebusAI — Gianni, Wilson &amp; Pablo</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="page-shell">
+    <header class="hero">
+      <div class="hero-top">
+        <span class="pill" data-i18n="web_badge_agents">Multi-Agent Storybook Studio</span>
+        <div class="lang-switch">
+          <label for="lang-select" data-i18n="web_language_label">Language</label>
+          <select id="lang-select" aria-label="Language"></select>
+        </div>
+      </div>
+      <h1 data-i18n="app_title">The Three Gemini Agents: Gianni, Wilson and Pablo</h1>
+      <p class="subtitle" data-i18n="app_subtitle">
+        A small educational lab for multi-agent collaboration in Python.
+      </p>
+      <div class="agent-chips">
+        <span class="chip chip-cyan">✒️ Gianni — <span data-i18n="gianni_role">Fairy-tale writer</span></span>
+        <span class="chip chip-green">🌍 Wilson — <span data-i18n="wilson_role">Creative translator</span></span>
+        <span class="chip chip-magenta">🎨 Pablo — <span data-i18n="pablo_role">Illustrator &amp; PDF designer</span></span>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="card setup-card">
+        <h2 data-i18n="web_step_setup">1. Create Your Story</h2>
+
+        <form id="story-form" novalidate>
+          <label class="toggle-box" for="demo-mode">
+            <input type="checkbox" id="demo-mode" name="demo_mode" />
+            <div>
+              <strong data-i18n="web_demo_toggle_label">Offline Demo Mode (no API key required)</strong>
+              <p class="hint" data-i18n="web_demo_toggle_hint">
+                Simulates Gianni, Wilson and Pablo with a sample postcard and fairy tale.
+              </p>
+            </div>
+          </label>
+
+          <div class="field">
+            <label for="photo-input" data-i18n="web_upload_label">Starting photograph</label>
+            <div id="dropzone" class="dropzone" tabindex="0" role="button">
+              <input type="file" id="photo-input" name="photo" accept="image/*" hidden />
+              <div id="dropzone-empty" class="dropzone-empty">
+                <div class="dropzone-icon">📷</div>
+                <p data-i18n="web_upload_drop">Drag &amp; drop a photo here, or click to browse</p>
+                <span class="hint" id="upload-hint" data-i18n="web_upload_formats">JPG, PNG, WEBP up to 10 MB</span>
+              </div>
+              <div id="dropzone-preview" class="dropzone-preview hidden">
+                <img id="photo-preview" alt="Selected photograph preview" />
+                <div class="preview-meta">
+                  <span id="photo-name"></span>
+                  <button type="button" id="clear-photo" class="btn-link" aria-label="Remove photo">✕</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label for="image-mode" data-i18n="web_image_mode_label">Illustration style</label>
+              <select id="image-mode" name="image_mode">
+                <option value="icone" data-i18n="web_image_mode_icone">Icons (fast / Twemoji)</option>
+                <option value="ai" data-i18n="web_image_mode_ai">Gemini AI (watercolor)</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="book-language" data-i18n="web_book_lang_label">Book version</label>
+              <select id="book-language" name="book_language">
+                <option value="bilingue" data-i18n="web_book_lang_bilingue">Bilingual (Italian + English)</option>
+                <option value="it" data-i18n="web_book_lang_it">Italian only</option>
+                <option value="en" data-i18n="web_book_lang_en">English only</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field" id="api-key-group">
+            <label for="api-key" data-i18n="web_api_key_label">Temporary Gemini API key (optional)</label>
+            <input
+              type="password"
+              id="api-key"
+              name="api_key"
+              autocomplete="off"
+              data-i18n-placeholder="web_api_key_placeholder"
+              placeholder="Leave empty to use server .env key"
+            />
+            <p class="hint" id="api-key-status"></p>
+            <p class="hint subtle" data-i18n="web_api_key_privacy">
+              Used in memory for this run only; never saved to disk.
+            </p>
+          </div>
+
+          <div id="form-error" class="alert-error hidden" role="alert"></div>
+
+          <button type="submit" id="generate-btn" class="btn-primary">
+            <span id="generate-btn-label" data-i18n="web_btn_generate">Create Illustrated Book</span>
+          </button>
+        </form>
+      </section>
+
+      <section class="card log-card">
+        <div class="card-header">
+          <h2 data-i18n="web_step_log">2. Live Agents Log</h2>
+          <span id="job-status-badge" class="status-badge hidden"></span>
+        </div>
+        <div id="agent-log" class="agent-log">
+          <p class="log-placeholder" data-i18n="web_log_empty">
+            Start a generation to watch Gianni, Wilson and Pablo collaborate in real time.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <section id="preview-section" class="card preview-card hidden">
+      <div class="card-header preview-header">
+        <h2 data-i18n="web_step_preview">3. Your Illustrated Book</h2>
+        <div class="action-buttons">
+          <a id="download-pdf-btn" class="btn-primary btn-sm" href="#" download data-i18n="web_btn_download_pdf">
+            Download PDF (A4)
+          </a>
+          <a id="download-html-btn" class="btn-secondary btn-sm" href="#" download data-i18n="web_btn_download_html">
+            Download HTML
+          </a>
+          <button type="button" id="print-btn" class="btn-secondary btn-sm" data-i18n="web_btn_print">
+            Print
+          </button>
+        </div>
+      </div>
+      <div class="iframe-wrap">
+        <iframe
+          id="book-preview-frame"
+          title="Illustrated Book Preview"
+          sandbox="allow-same-origin allow-modals"
+        ></iframe>
+      </div>
+    </section>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

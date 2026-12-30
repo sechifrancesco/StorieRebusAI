@@ -50,6 +50,12 @@ Prima di esplorare il codice, puoi leggere il piano di studio completo (con illu
    python main.py C:\percorso\della\tua_foto.jpg --lang en
    ```
 
+5. **Oppure avvia la Web App interattiva** (FastAPI + diario live via SSE + anteprima e download PDF/HTML):
+   ```powershell
+   python web_app.py
+   ```
+   Poi apri `http://127.0.0.1:8000` nel browser. Puoi caricare una foto, provare la **Modalità Demo Offline** senza API key, cambiare lingua (`English` / `Italiano`) oppure inserire una chiave API temporanea solo per la singola generazione.
+
 ### Lingua dell'interfaccia (`--lang`)
 La lingua dell'interfaccia (messaggi in console, `--help`, intestazioni HTML/PDF) viene selezionata automaticamente con questo ordine di precedenza:
 1. Opzione da riga di comando `--lang <codice>` (es. `--lang it`, `--lang en`, case-insensitive).
@@ -70,5 +76,7 @@ Le traduzioni risiedono nei file JSON nella cartella `locales/` (`locales/it.jso
 5. `utils/icone.py` — Gestione ibrida delle figurine (`ai`, `icone`, fallback offline con cache).
 6. `utils/pdf_builder.py` — Generazione del libro illustrato stampabile in HTML + PDF (ReportLab).
 7. `utils/i18n.py` e `locales/` — Localizzazione basata su file JSON con rilevamento automatico della lingua di sistema.
-8. `main.py` — Orchestratore principale (solo flusso reale con Gemini).
-9. `demo.py` — Script separato per la dimostrazione offline senza API key.
+8. `core/pipeline.py` — Pipeline condivisa tra CLI e Web App.
+9. `web/` e `web_app.py` — Applicazione web FastAPI con streaming live SSE e interfaccia storybook.
+10. `main.py` — Orchestratore CLI principale (solo flusso reale con Gemini).
+11. `demo.py` — Script separato per la dimostrazione offline senza API key.

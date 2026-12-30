@@ -50,6 +50,12 @@ Before exploring the code, you can read the full study guide (with an illustrati
    python main.py C:\path\to\your_photo.jpg --lang en
    ```
 
+5. **Or launch the interactive Web App** (FastAPI + live SSE agent log + PDF/HTML preview & download):
+   ```powershell
+   python web_app.py
+   ```
+   Then open `http://127.0.0.1:8000` in your browser. You can upload a photo, try **Offline Demo Mode** without an API key, switch language (`English` / `Italiano`), or provide a temporary Gemini API key for the current run.
+
 ### Interface Language (`--lang`)
 The interface language (terminal messages, `--help`, HTML/PDF headings) is selected automatically using this precedence order:
 1. CLI flag `--lang <code>` (e.g. `--lang en`, `--lang it`, case-insensitive).
@@ -70,5 +76,7 @@ Translations live in JSON files inside `locales/` (`locales/it.json`, `locales/e
 5. `utils/icone.py` — Hybrid illustration manager (`ai`, `icone`, offline fallback with cache).
 6. `utils/pdf_builder.py` — Printable illustrated book generator in HTML + PDF (ReportLab).
 7. `utils/i18n.py` and `locales/` — JSON-based localization with cross-platform OS language detection.
-8. `main.py` — Main orchestrator (real Gemini workflow).
-9. `demo.py` — Standalone script for the offline demonstration without an API key.
+8. `core/pipeline.py` — Shared story pipeline reused by CLI and Web.
+9. `web/` and `web_app.py` — FastAPI web application with SSE live agent streaming and storybook UI.
+10. `main.py` — Main CLI orchestrator (real Gemini workflow).
+11. `demo.py` — Standalone script for the offline demonstration without an API key.

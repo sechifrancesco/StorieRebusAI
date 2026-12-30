@@ -7,14 +7,14 @@ into English while preserving the fairy-tale tone.
 
 from __future__ import annotations
 
-from typing import Optional
+from typing import Callable, Optional
 
 from google import genai
 from google.genai import types
 
 from utils.i18n import t
 
-from .base import BaseAgent
+from .base import AgentEvent, BaseAgent
 from .gianni import Story, split_title_and_body
 
 
@@ -42,6 +42,8 @@ class WilsonAgent(BaseAgent):
         client: Optional[genai.Client] = None,
         model: Optional[str] = None,
         narrative_pause: float = 0.4,
+        on_event: Optional[Callable[[AgentEvent], None]] = None,
+        emit_console: bool = True,
     ) -> None:
         super().__init__(
             name="Wilson",
@@ -51,6 +53,8 @@ class WilsonAgent(BaseAgent):
             client=client,
             model=model,
             narrative_pause=narrative_pause,
+            on_event=on_event,
+            emit_console=emit_console,
         )
 
     def translate_to_english(self, italian_story: Story) -> Story:
