@@ -104,4 +104,4 @@ class AgenteBase:
 
     def presentati(self) -> None:
         """Utile a scopo didattico per far presentare gli agenti all'avvio."""
-        self.racconta(t("bow", ruolo=self.ruolo))
+        self.racconta(t("bow", role=self.ruolo))

@@ -33,7 +33,7 @@ from reportlab.platypus import (
     TableStyle,
 )
 
-from utils.i18n import t
+from utils.i18n import ottieni_lingua, t, t_per_lingua
 
 
 SEGNAPOSTO_RE = re.compile(r"\{\{\s*([^{}]+?)\s*\}\}")
@@ -57,6 +57,7 @@ class SezioneLibro:
     testo_con_segnaposto: str
     mappa_icone: Dict[str, Path]
     glossario: List[VoceGlossario]
+    lingua: str = "it"
 
 
 def _dimensioni_proporzionali_pt(
@@ -149,8 +150,8 @@ def _genera_html(
         rel_foto = os.path.relpath(percorso_foto, start=cartella_html).replace("\\", "/")
         blocco_foto = f"""
         <figure class="copertina">
-          <img src="{rel_foto}" alt="{t('html_photo_alt')}" />
-          <figcaption>{t('html_photo_caption')}</figcaption>
+          <img src="{rel_foto}" alt="{html.escape(t('html_photo_alt'))}" />
+          <figcaption>{html.escape(t('html_photo_caption'))}</figcaption>
         </figure>
         """
 
@@ -171,33 +172,34 @@ def _genera_html(
                 f"</div>"
             )
 
-        titolo_legenda = (
-            "Picture Glossary"
-            if sezione.etichetta_sezione.lower().startswith("english")
-            else "Legenda delle figurine"
-        )
+        titolo_legenda = t_per_lingua("picture_glossary", sezione.lingua)
         blocchi_sezioni.append(
             f"""
-            <section class="pagina-libro">
+            <section class="pagina-libro" lang="{html.escape(sezione.lingua)}">
               <div class="etichetta">{html.escape(sezione.etichetta_sezione)}</div>
               <h2>{html.escape(sezione.titolo)}</h2>
               <div class="testo-favola">
                 {"".join(paragrafi_html)}
               </div>
               <div class="glossario">
-                <h3>{titolo_legenda}</h3>
+                <h3>{html.escape(titolo_legenda)}</h3>
                 <div class="griglia-glossario">{"".join(voci_html)}</div>
               </div>
             </section>
             """
         )
 
+    lingua_documento = html.escape(ottieni_lingua())
+    titolo_documento = html.escape(t("pdf_title"))
+    intestazione_libro = html.escape(t("html_book_heading"))
+    crediti_libro = html.escape(t("pdf_credit"))
+
     documento = f"""<!DOCTYPE html>
-<html lang="it">
+<html lang="{lingua_documento}">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Il Libro Illustrato di Gianni, Wilson e Pablo</title>
+  <title>{titolo_documento}</title>
   <style>
     @page {{ size: A4; margin: 18mm; }}
     body {{
@@ -323,8 +325,8 @@ def _genera_html(
 <body>
   <main class="libro">
     <header>
-      <h1>Piccolo Libro Illustrato</h1>
-      <p>Scritto da Gianni · Tradotto da Wilson · Illustrato da Pablo</p>
+      <h1>{intestazione_libro}</h1>
+      <p>{crediti_libro}</p>
     </header>
     {blocco_foto}
     {"".join(blocchi_sezioni)}
@@ -449,12 +451,8 @@ def _genera_pdf(
 
         # Piccolo glossario illustrato in fondo alla pagina (3 colonne con figurine ben leggibili)
         if sezione.glossario:
-            titolo_legenda = (
-                "Picture Glossary"
-                if sezione.etichetta_sezione.lower().startswith("english")
-                else "Legenda delle figurine"
-            )
-            elementi.append(Paragraph(titolo_legenda, stile_glossario_titolo))
+            titolo_legenda = t_per_lingua("picture_glossary", sezione.lingua)
+            elementi.append(Paragraph(xml_escape(titolo_legenda), stile_glossario_titolo))
             righe_tabella = []
             riga_corrente = []
             for voce in sezione.glossario:

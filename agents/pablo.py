@@ -104,9 +104,10 @@ class AgentePablo(AgenteBase):
 
     def _analizza_oggetti(self, storia: Storia) -> TestoAnnotato:
         """Usa Gemini (Structured Output JSON) per sostituire i nomi comuni con {{chiave}}."""
-        etichetta_lingua = t("italian") if storia.lingua == "it" else t("english")
+        etichetta_lingua_ui = t("italian") if storia.lingua == "it" else t("english")
+        nome_lingua_prompt = "italiano" if storia.lingua == "it" else "inglese"
         self.racconta(
-            t("pablo_searching", lang=etichetta_lingua)
+            t("pablo_searching", lang=etichetta_lingua_ui)
         )
 
         if self.client is None:
@@ -115,7 +116,7 @@ class AgentePablo(AgenteBase):
         risposta = self.client.models.generate_content(
             model=self.modello,
             contents=(
-                f"Analizza questa storia in {etichetta_lingua} e sostituisci i nomi comuni "
+                f"Analizza questa storia in {nome_lingua_prompt} e sostituisci i nomi comuni "
                 f"concreti di oggetti con segnaposto {{{{chiave}}}}:\n\n{storia.testo}"
             ),
             config=types.GenerateContentConfig(
@@ -192,6 +193,7 @@ class AgentePablo(AgenteBase):
                     testo_con_segnaposto=annotato.testo_con_segnaposto,
                     mappa_icone=mappa_icone,
                     glossario=glossario,
+                    lingua=storia.lingua,
                 )
             )
 

@@ -23,17 +23,12 @@ from pathlib import Path
 from rich.panel import Panel
 
 from agents import AgenteGianni, AgentePablo, AgenteWilson, console, crea_client_gemini
-from utils.i18n import imposta_lingua, t
+from utils.i18n import configura_lingua_da_cli, imposta_lingua, lingue_disponibili, t
 
 
 def analizza_argomenti() -> argparse.Namespace:
-    lingua_preliminare = "it"
-    for indice, argomento in enumerate(sys.argv[1:]):
-        if argomento == "--lang" and indice + 2 < len(sys.argv):
-            lingua_preliminare = sys.argv[indice + 2]
-        elif argomento.startswith("--lang="):
-            lingua_preliminare = argomento.split("=", 1)[1]
-    imposta_lingua(lingua_preliminare)
+    lingua_iniziale = configura_lingua_da_cli()
+    lingue = list(lingue_disponibili())
 
     parser = argparse.ArgumentParser(
         description=t("cli_description")
@@ -66,12 +61,13 @@ def analizza_argomenti() -> argparse.Namespace:
     )
     parser.add_argument(
         "--lang",
-        choices=["it", "en"],
-        default="it",
-        help=t("lang_help"),
+        type=str.lower,
+        choices=lingue,
+        default=None,
+        help=t("lang_help", langs=", ".join(lingue)),
     )
     args = parser.parse_args()
-    imposta_lingua(args.lang)
+    imposta_lingua(args.lang or lingua_iniziale)
     return args
 
 

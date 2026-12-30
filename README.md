@@ -23,6 +23,9 @@ Prima di esplorare il codice, puoi leggere il piano di studio completo (con illu
 2. **Prova subito la demo offline** (script separato `demo.py`, non richiede chiave API):
    ```powershell
    python demo.py
+
+   # Forza la lingua dell'interfaccia in inglese (altrimenti rilevata dal sistema)
+   python demo.py --lang en
    ```
    Troverai il libricino dimostrativo pronto in `output_demo/libro_illustrato.pdf` e `output_demo/libro_illustrato.html`.
 
@@ -40,7 +43,19 @@ Prima di esplorare il codice, puoi leggere il piano di studio completo (con illu
 
    # Solo italiano oppure solo inglese nel libro finale
    python main.py C:\percorso\della\tua_foto.jpg --lingua-libro it
+
+   # Forza la lingua dell'interfaccia utente (es. inglese o italiano)
+   python main.py C:\percorso\della\tua_foto.jpg --lang en
    ```
+
+### Lingua dell'interfaccia (`--lang`)
+La lingua dell'interfaccia (messaggi in console, `--help`, intestazioni HTML/PDF) viene selezionata automaticamente con questo ordine di precedenza:
+1. Opzione da riga di comando `--lang <codice>` (es. `--lang it`, `--lang en`, case-insensitive).
+2. Variabile d'ambiente `APP_LANG` (impostabile anche nel file `.env`).
+3. Lingua del sistema operativo (rilevata automaticamente su Windows, macOS e Linux).
+4. Fallback predefinito: italiano (`it`).
+
+Le traduzioni risiedono nei file JSON nella cartella `locales/` (`locales/it.json`, `locales/en.json`): per aggiungere una nuova lingua è sufficiente creare un nuovo file `locales/<codice>.json`.
 
 ---
 
@@ -52,5 +67,6 @@ Prima di esplorare il codice, puoi leggere il piano di studio completo (con illu
 4. `agents/pablo.py` — *Structured Output* Pydantic/JSON per individuare gli oggetti senza regex fragili.
 5. `utils/icone.py` — Gestione ibrida delle figurine (`ai`, `icone`, fallback offline con cache).
 6. `utils/pdf_builder.py` — Generazione del libro illustrato stampabile in HTML + PDF (ReportLab).
-7. `main.py` — Orchestratore principale (solo flusso reale con Gemini).
-8. `demo.py` — Script separato per la dimostrazione offline senza API key.
+7. `utils/i18n.py` e `locales/` — Localizzazione basata su file JSON con rilevamento automatico della lingua di sistema.
+8. `main.py` — Orchestratore principale (solo flusso reale con Gemini).
+9. `demo.py` — Script separato per la dimostrazione offline senza API key.
