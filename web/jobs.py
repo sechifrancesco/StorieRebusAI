@@ -181,8 +181,15 @@ class JobManager:
         thread.start()
         return job
 
-    async def stream_events(self, job: JobState) -> AsyncIterator[Dict[str, Any]]:
-        """Yield all past and future events for `job` until completion or failure."""
+    async def stream_events(
+        self,
+        job: JobState,
+        heartbeat_seconds: float = 15.0,
+    ) -> AsyncIterator[Optional[Dict[str, Any]]]:
+        """
+        Yield all past and future events for `job` until completion or failure.
+        Yields `None` periodically as a keepalive signal during long-running steps.
+        """
         loop = asyncio.get_running_loop()
         queue: asyncio.Queue[Dict[str, Any]] = asyncio.Queue()
 
@@ -202,7 +209,11 @@ class JobManager:
                 return
 
             while True:
-                item = await queue.get()
+                try:
+                    item = await asyncio.wait_for(queue.get(), timeout=heartbeat_seconds)
+                except asyncio.TimeoutError:
+                    yield None
+                    continue
                 yield item
                 if item.get("type") in ("completed", "error"):
                     return

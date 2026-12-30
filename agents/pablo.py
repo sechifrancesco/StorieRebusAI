@@ -11,6 +11,7 @@ Pablo demonstrates three practical concepts:
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
 
@@ -167,7 +168,9 @@ class PabloAgent(BaseAgent):
             glossary: List[GlossaryEntry] = []
 
             self.narrate(t("pablo_painting", mode=self.image_mode))
-            for obj in annotated.objects:
+
+            # Fetch/generate illustrations concurrently (up to 4 workers) while preserving order
+            def _fetch_one(obj: ExtractedObject) -> Tuple[str, str, Path]:
                 normalized_key = obj.key.lower().strip()
                 png_path = icon_manager.get_illustration(
                     key=normalized_key,
@@ -175,11 +178,21 @@ class PabloAgent(BaseAgent):
                     emoji=obj.emoji,
                     allow_network=allow_network,
                 )
+                return normalized_key, obj.label, png_path
+
+            max_workers = 4 if (allow_network and len(annotated.objects) > 1) else 1
+            if max_workers > 1:
+                with ThreadPoolExecutor(max_workers=max_workers) as pool:
+                    fetched = list(pool.map(_fetch_one, annotated.objects))
+            else:
+                fetched = [_fetch_one(obj) for obj in annotated.objects]
+
+            for normalized_key, label, png_path in fetched:
                 icon_map[normalized_key] = png_path
                 glossary.append(
                     GlossaryEntry(
                         key=normalized_key,
-                        label=obj.label,
+                        label=label,
                         image_path=png_path,
                     )
                 )

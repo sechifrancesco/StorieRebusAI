@@ -121,7 +121,15 @@ class TestWebAppEndpoints(unittest.TestCase):
 
             status_res = client.get(f"/api/jobs/{job_id}")
             self.assertEqual(status_res.status_code, 200)
-            self.assertEqual(status_res.json()["status"], "completed")
+            status_body = status_res.json()
+            self.assertEqual(status_body["status"], "completed")
+            self.assertEqual(status_body["total_events"], len(events))
+
+            # Incremental resume polling with `after` returns only unseen tail events
+            tail_res = client.get(f"/api/jobs/{job_id}?after={len(events) - 1}")
+            self.assertEqual(tail_res.status_code, 200)
+            self.assertEqual(len(tail_res.json()["events"]), 1)
+            self.assertEqual(tail_res.json()["events"][0]["type"], "completed")
 
             preview_res = client.get(f"/api/jobs/{job_id}/preview")
             self.assertEqual(preview_res.status_code, 200)

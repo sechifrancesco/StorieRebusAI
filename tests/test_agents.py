@@ -60,6 +60,21 @@ class TestCreateGeminiClient(unittest.TestCase):
                         agents_base.create_gemini_client()
                     self.assertIn("Missing GEMINI_API_KEY", str(ctx.exception))
 
+    def test_uses_gemini_api_by_default_and_vertexai_only_when_configured(self) -> None:
+        with (
+            mock.patch.dict("os.environ", {"GOOGLE_GENAI_USE_VERTEXAI": ""}, clear=False),
+            mock.patch.object(agents_base.genai, "Client") as mock_client,
+        ):
+            agents_base.create_gemini_client(api_key="AQ.test-studio-key")
+            mock_client.assert_called_once_with(api_key="AQ.test-studio-key")
+
+        with (
+            mock.patch.dict("os.environ", {"GOOGLE_GENAI_USE_VERTEXAI": "true"}, clear=False),
+            mock.patch.object(agents_base.genai, "Client") as mock_client,
+        ):
+            agents_base.create_gemini_client(api_key="AQ.test-vertex-key")
+            mock_client.assert_called_once_with(api_key="AQ.test-vertex-key", vertexai=True)
+
 
 class TestGianniAgent(unittest.TestCase):
     def setUp(self) -> None:

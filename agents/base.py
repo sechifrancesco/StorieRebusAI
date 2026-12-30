@@ -48,6 +48,7 @@ def create_gemini_client(api_key: Optional[str] = None) -> genai.Client:
     """
     Initialize the official Google Gemini client.
     Uses `api_key` in memory if provided; otherwise loads `GEMINI_API_KEY` from `.env`.
+    Uses the Gemini Developer API by default, or Vertex AI if `GOOGLE_GENAI_USE_VERTEXAI=true`.
     """
     resolved_key = (api_key or "").strip()
     if not resolved_key:
@@ -57,6 +58,9 @@ def create_gemini_client(api_key: Optional[str] = None) -> genai.Client:
     if not resolved_key or resolved_key == "inserisci_qui_la_tua_chiave_api":
         raise RuntimeError(t("missing_key"))
 
+    use_vertexai = os.getenv("GOOGLE_GENAI_USE_VERTEXAI", "").strip().lower() in ("true", "1")
+    if use_vertexai:
+        return genai.Client(api_key=resolved_key, vertexai=True)
     return genai.Client(api_key=resolved_key)
 
 

@@ -1,0 +1,15 @@
+.git/
+.github/
+.venv/
+.vscode/
+__pycache__/
+*.pyc
+.env
+output/
+output_demo/
+output_web/
+site/
+tests/
+docs/
+input_test/
+*.code-workspace

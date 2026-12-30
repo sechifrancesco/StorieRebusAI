@@ -9,6 +9,8 @@
   let hasServerApiKey = false;
   let selectedFile = null;
   let activeEventSource = null;
+  let activePollTimer = null;
+  let seenEventCount = 0;
 
   const langSelect = document.getElementById("lang-select");
   const form = document.getElementById("story-form");
@@ -184,6 +186,71 @@
       activeEventSource.close();
       activeEventSource = null;
     }
+    if (activePollTimer) {
+      clearTimeout(activePollTimer);
+      activePollTimer = null;
+    }
+  }
+
+  function handleCompleted(payload) {
+    closeStream();
+    setBusy(false);
+    setStatus("completed", tr("web_status_completed"));
+    previewFrame.src = payload.preview_url;
+    downloadPdfBtn.href = payload.pdf_url;
+    downloadHtmlBtn.href = payload.html_url;
+    previewSection.classList.remove("hidden");
+    previewSection.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function handleJobError(message) {
+    closeStream();
+    setBusy(false);
+    setStatus("error", tr("web_status_error"));
+    setError(message || tr("web_status_error"));
+  }
+
+  function processEventPayload(payload) {
+    seenEventCount += 1;
+    if (payload.type === "agent") {
+      appendAgentEvent(payload);
+    } else if (payload.type === "completed") {
+      handleCompleted(payload);
+    } else if (payload.type === "error") {
+      handleJobError(payload.message);
+    }
+  }
+
+  async function pollJobUntilDone(jobId, failures = 0) {
+    try {
+      const res = await fetch(`/api/jobs/${encodeURIComponent(jobId)}?after=${seenEventCount}`);
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const statusData = await res.json();
+      if (Array.isArray(statusData.events)) {
+        statusData.events.forEach(processEventPayload);
+      }
+      if (statusData.status === "completed") {
+        if (generateBtn.disabled) {
+          handleCompleted(statusData);
+        }
+        return;
+      }
+      if (statusData.status === "failed") {
+        if (generateBtn.disabled) {
+          handleJobError(statusData.error);
+        }
+        return;
+      }
+      activePollTimer = setTimeout(() => pollJobUntilDone(jobId, 0), 2000);
+    } catch (_err) {
+      if (failures >= 4) {
+        handleJobError(tr("web_err_connection"));
+        return;
+      }
+      activePollTimer = setTimeout(() => pollJobUntilDone(jobId, failures + 1), 2500);
+    }
   }
 
   langSelect.addEventListener("change", () => {
@@ -282,33 +349,23 @@
         return;
       }
 
+      seenEventCount = 0;
+      const jobId = data.job_id;
       activeEventSource = new EventSource(data.events_url);
       activeEventSource.onmessage = (msg) => {
         const payload = JSON.parse(msg.data);
-        if (payload.type === "agent") {
-          appendAgentEvent(payload);
-        } else if (payload.type === "completed") {
-          closeStream();
-          setBusy(false);
-          setStatus("completed", tr("web_status_completed"));
-          previewFrame.src = payload.preview_url;
-          downloadPdfBtn.href = payload.pdf_url;
-          downloadHtmlBtn.href = payload.html_url;
-          previewSection.classList.remove("hidden");
-          previewSection.scrollIntoView({ behavior: "smooth", block: "start" });
-        } else if (payload.type === "error") {
-          closeStream();
-          setBusy(false);
-          setStatus("error", tr("web_status_error"));
-          setError(payload.message || tr("web_status_error"));
-        }
+        processEventPayload(payload);
       };
 
       activeEventSource.onerror = () => {
-        closeStream();
-        setBusy(false);
-        setStatus("error", tr("web_status_error"));
-        setError(tr("web_err_connection"));
+        // Gracefully fall back to polling /api/jobs/{id} if SSE disconnects mid-run
+        if (activeEventSource) {
+          activeEventSource.close();
+          activeEventSource = null;
+        }
+        if (generateBtn.disabled) {
+          pollJobUntilDone(jobId, 0);
+        }
       };
     } catch (err) {
       setBusy(false);

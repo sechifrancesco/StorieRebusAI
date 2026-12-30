@@ -56,6 +56,12 @@ Prima di esplorare il codice, puoi leggere il piano di studio completo (con illu
    ```
    Poi apri `http://127.0.0.1:8000` nel browser. Puoi caricare una foto, provare la **Modalità Demo Offline** senza API key, cambiare lingua (`English` / `Italiano`) oppure inserire una chiave API temporanea solo per la singola generazione.
 
+   Per pubblicare la Web App su **Google Cloud Run** (usando il `Dockerfile` e lo script `deploy_cloud_run.ps1`, che legge `GEMINI_API_KEY` dal file locale `.env` ignorato da git):
+   ```powershell
+   gcloud auth login
+   .\deploy_cloud_run.ps1 -ProjectId "IL_TUO_GCP_PROJECT_ID"
+   ```
+
 ### Lingua dell'interfaccia (`--lang`)
 La lingua dell'interfaccia (messaggi in console, `--help`, intestazioni HTML/PDF) viene selezionata automaticamente con questo ordine di precedenza:
 1. Opzione da riga di comando `--lang <codice>` (es. `--lang it`, `--lang en`, case-insensitive).

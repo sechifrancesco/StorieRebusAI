@@ -233,12 +233,18 @@ def create_app(
         )
 
     @app.get("/api/jobs/{job_id}")
-    async def get_job_status(job_id: str) -> Dict[str, Any]:
+    async def get_job_status(job_id: str, after: int = 0) -> Dict[str, Any]:
         job = _get_job_or_404(job_manager, job_id)
+        start_idx = max(0, after)
+        with job.lock:
+            new_events = list(job.events[start_idx:])
+            total_events = len(job.events)
         payload: Dict[str, Any] = {
             "job_id": job.job_id,
             "status": job.status,
             "error": job.error,
+            "events": new_events,
+            "total_events": total_events,
         }
         if job.status == "completed":
             payload.update(
@@ -258,7 +264,10 @@ def create_app(
 
         async def _event_generator():
             async for event in job_manager.stream_events(job):
-                yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
+                if event is None:
+                    yield ": keepalive\n\n"
+                else:
+                    yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
 
         return StreamingResponse(
             _event_generator(),

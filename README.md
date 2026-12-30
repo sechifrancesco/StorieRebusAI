@@ -56,6 +56,12 @@ Before exploring the code, you can read the full study guide (with an illustrati
    ```
    Then open `http://127.0.0.1:8000` in your browser. You can upload a photo, try **Offline Demo Mode** without an API key, switch language (`English` / `Italiano`), or provide a temporary Gemini API key for the current run.
 
+   To deploy the Web App to **Google Cloud Run** (using the included `Dockerfile` and `deploy_cloud_run.ps1`, which reads `GEMINI_API_KEY` safely from your gitignored `.env`):
+   ```powershell
+   gcloud auth login
+   .\deploy_cloud_run.ps1 -ProjectId "YOUR_GCP_PROJECT_ID"
+   ```
+
 ### Interface Language (`--lang`)
 The interface language (terminal messages, `--help`, HTML/PDF headings) is selected automatically using this precedence order:
 1. CLI flag `--lang <code>` (e.g. `--lang en`, `--lang it`, case-insensitive).
