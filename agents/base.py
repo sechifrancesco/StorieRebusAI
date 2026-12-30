@@ -12,6 +12,7 @@ In questo modo tutti condividono:
 from __future__ import annotations
 
 import os
+import sys
 import time
 from typing import Optional
 
@@ -21,7 +22,11 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.text import Text
 
+from utils.i18n import t
+
 # Console condivisa da tutto il progetto per stampare testo formattato e leggibile.
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8")
 console = Console()
 
 
@@ -31,13 +36,7 @@ def crea_client_gemini() -> genai.Client:
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
 
     if not api_key or api_key == "inserisci_qui_la_tua_chiave_api":
-        raise RuntimeError(
-            "Chiave GEMINI_API_KEY mancante!\n"
-            "1. Copia il file '.env.example' in '.env'\n"
-            "2. Inserisci la tua chiave API di Google AI Studio "
-            "(https://aistudio.google.com/apikey)\n"
-            "3. Rilancia il programma (oppure esegui 'python demo.py' per una simulazione offline)."
-        )
+        raise RuntimeError(t("missing_key"))
 
     return genai.Client(api_key=api_key)
 
@@ -71,7 +70,7 @@ class AgenteBase:
         """
         testo = Text()
         testo.append(f"{self.icona} ", style="bold")
-        testo.append(f"L'agente {self.nome}", style=f"bold {self.colore}")
+        testo.append(f"{t('agent_prefix')} {self.nome}", style=f"bold {self.colore}")
         testo.append(f" {azione}", style="white")
         console.print(testo)
 
@@ -83,8 +82,8 @@ class AgenteBase:
         console.print()
         console.print(
             Panel(
-                f"[bold {self.colore}]Agente {self.nome}[/bold {self.colore}] — [italic]{self.ruolo}[/italic]\n"
-                f"Missione: {missione}",
+                f"[bold {self.colore}]{t('agent')} {self.nome}[/bold {self.colore}] — [italic]{self.ruolo}[/italic]\n"
+                f"{t('mission')}: {missione}",
                 border_style=self.colore,
                 expand=False,
             )
@@ -105,4 +104,4 @@ class AgenteBase:
 
     def presentati(self) -> None:
         """Utile a scopo didattico per far presentare gli agenti all'avvio."""
-        self.racconta(f"si inchina al pubblico: il suo ruolo è '{self.ruolo}'.")
+        self.racconta(t("bow", ruolo=self.ruolo))

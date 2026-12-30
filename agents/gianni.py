@@ -17,6 +17,8 @@ from google import genai
 from google.genai import types
 from PIL import Image
 
+from utils.i18n import t
+
 from .base import AgenteBase
 
 
@@ -81,7 +83,7 @@ class AgenteGianni(AgenteBase):
     ) -> None:
         super().__init__(
             nome="Gianni",
-            ruolo="Scrittore di favole in stile Gianni Rodari",
+            ruolo=t("gianni_role"),
             colore="cyan",
             icona="✒️",
             client=client,
@@ -97,21 +99,21 @@ class AgenteGianni(AgenteBase):
         """Osserva la foto indicata e inventa una storia breve (max 200 parole)."""
         foto_path = Path(percorso_foto)
         self.annuncia_inizio(
-            f"inventare una favola in stile Gianni Rodari (max {max_parole} parole) partendo da una foto."
+            t("gianni_mission", max=max_parole)
         )
 
         if not foto_path.exists():
-            raise FileNotFoundError(f"Non trovo la fotografia richiesta: {foto_path}")
+            raise FileNotFoundError(t("photo_missing", path=foto_path))
         if self.client is None:
-            raise RuntimeError("Client Gemini non configurato per l'agente Gianni.")
+            raise RuntimeError(t("gianni_client_missing"))
 
-        self.racconta(f"sta osservando con grande curiosità la fotografia '{foto_path.name}'...")
+        self.racconta(t("gianni_observing", name=foto_path.name))
 
         with Image.open(foto_path) as img:
             immagine = img.copy()
 
         self.racconta(
-            "sta eseguendo con coraggio l'operazione di scrittura creativa in stile Gianni Rodari..."
+            t("gianni_writing")
         )
 
         risposta = self.client.models.generate_content(
@@ -135,8 +137,7 @@ class AgenteGianni(AgenteBase):
         # Controllo didattico: verifichiamo che il limite di parole sia rispettato
         if storia.conteggio_parole > max_parole:
             self.racconta(
-                f"si accorge di aver scritto {storia.conteggio_parole} parole e sta accorciando "
-                f"con grazia il racconto per restare sotto le {max_parole} parole..."
+                t("gianni_shortening", count=storia.conteggio_parole, max=max_parole)
             )
             risposta_breve = self.client.models.generate_content(
                 model=self.modello,
@@ -154,10 +155,10 @@ class AgenteGianni(AgenteBase):
             storia = Storia(titolo=titolo, testo=testo, lingua="it")
 
         self.racconta(
-            f"ha posato la penna con orgoglio! La favola '{storia.titolo}' conta {storia.conteggio_parole} parole."
+            t("gianni_finished", title=storia.titolo, count=storia.conteggio_parole)
         )
         self.annuncia_risultato(
-            f"Favola di Gianni ({storia.conteggio_parole} parole)",
+            t("gianni_result", count=storia.conteggio_parole),
             f"[bold]{storia.titolo}[/bold]\n\n{storia.testo}",
         )
         return storia

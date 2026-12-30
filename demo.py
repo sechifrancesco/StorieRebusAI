@@ -22,6 +22,7 @@ from rich.panel import Panel
 from agents import AgenteGianni, AgentePablo, AgenteWilson, console
 from agents.gianni import Storia
 from agents.pablo import OggettoEstratto, TestoAnnotato
+from utils.i18n import imposta_lingua, t
 
 
 STORIA_DEMO_IT = Storia(
@@ -120,17 +121,14 @@ class AgenteGianniDemo(AgenteGianni):
 
     def scrivi_storia(self, percorso_foto: str | Path, max_parole: int = 200) -> Storia:
         foto_path = Path(percorso_foto)
-        self.annuncia_inizio(
-            f"inventare una favola in stile Gianni Rodari (max {max_parole} parole) partendo da una foto."
-        )
-        self.racconta(f"sta osservando con grande curiosità la fotografia '{foto_path.name}'...")
-        self.racconta("sta eseguendo con coraggio l'operazione di immaginazione (demo offline)...")
+        self.annuncia_inizio(t("gianni_mission", max=max_parole))
+        self.racconta(t("gianni_observing", name=foto_path.name))
+        self.racconta(t("demo_gianni_imagining"))
         self.racconta(
-            f"ha posato la penna con orgoglio! La favola '{STORIA_DEMO_IT.titolo}' "
-            f"conta {STORIA_DEMO_IT.conteggio_parole} parole."
+            t("gianni_finished", title=STORIA_DEMO_IT.titolo, count=STORIA_DEMO_IT.conteggio_parole)
         )
         self.annuncia_risultato(
-            f"Favola di Gianni ({STORIA_DEMO_IT.conteggio_parole} parole)",
+            t("gianni_result", count=STORIA_DEMO_IT.conteggio_parole),
             f"[bold]{STORIA_DEMO_IT.titolo}[/bold]\n\n{STORIA_DEMO_IT.testo}",
         )
         return STORIA_DEMO_IT
@@ -140,14 +138,14 @@ class AgenteWilsonDemo(AgenteWilson):
     """Versione offline di Wilson che usa la traduzione di esempio."""
 
     def traduci_in_inglese(self, storia_it: Storia) -> Storia:
-        self.annuncia_inizio("tradurre la favola in inglese preservandone la fantasia e il ritmo.")
-        self.racconta(f"ha ricevuto il racconto '{storia_it.titolo}' dall'agente Gianni...")
-        self.racconta("sta attraversando con coraggio il ponte delle lingue (demo offline)...")
+        self.annuncia_inizio(t("wilson_mission"))
+        self.racconta(t("wilson_received", title=storia_it.titolo))
+        self.racconta(t("demo_wilson_bridge"))
         self.racconta(
-            f"ha completato la traduzione con successo! Nuovo titolo: '{STORIA_DEMO_EN.titolo}'."
+            t("wilson_finished", title=STORIA_DEMO_EN.titolo)
         )
         self.annuncia_risultato(
-            f"Traduzione di Wilson ({STORIA_DEMO_EN.conteggio_parole} parole)",
+            t("wilson_result", count=STORIA_DEMO_EN.conteggio_parole),
             f"[bold]{STORIA_DEMO_EN.titolo}[/bold]\n\n{STORIA_DEMO_EN.testo}",
         )
         return STORIA_DEMO_EN
@@ -157,9 +155,9 @@ class AgentePabloDemo(AgentePablo):
     """Versione offline di Pablo che usa le annotazioni precompilate."""
 
     def _analizza_oggetti(self, storia: Storia) -> TestoAnnotato:
-        etichetta_lingua = "italiano" if storia.lingua == "it" else "inglese"
+        etichetta_lingua = t("italian") if storia.lingua == "it" else t("english")
         self.racconta(
-            f"sta cercando con lente d'ingrandimento tutti i nomi comuni di oggetti nel testo {etichetta_lingua}..."
+            t("pablo_searching", lang=etichetta_lingua)
         )
         return ANNOTAZIONE_DEMO_IT if storia.lingua == "it" else ANNOTAZIONE_DEMO_EN
 
@@ -189,26 +187,41 @@ def crea_foto_esempio(destinazione: Path) -> Path:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Demo offline dei tre agenti (Gianni, Wilson e Pablo).")
+    lingua_preliminare = "it"
+    for indice, argomento in enumerate(sys.argv[1:]):
+        if argomento == "--lang" and indice + 2 < len(sys.argv):
+            lingua_preliminare = sys.argv[indice + 2]
+        elif argomento.startswith("--lang="):
+            lingua_preliminare = argomento.split("=", 1)[1]
+    imposta_lingua(lingua_preliminare)
+
+    parser = argparse.ArgumentParser(description=t("demo_description"))
     parser.add_argument(
         "--output",
         default="output_demo",
-        help="Cartella in cui salvare il libro della demo (default: output_demo).",
+        help=t("demo_output_help"),
     )
     parser.add_argument(
         "--veloce",
         action="store_true",
-        help="Disattiva le pause narrative tra un messaggio e l'altro.",
+        help=t("veloce_help"),
+    )
+    parser.add_argument(
+        "--lang",
+        choices=["it", "en"],
+        default="it",
+        help=t("lang_help"),
     )
     args = parser.parse_args()
+    imposta_lingua(args.lang)
 
     cartella_output = Path(args.output)
     pausa = 0.0 if args.veloce else 0.45
 
     console.print(
         Panel(
-            "[bold yellow]Modalità Demo Offline — Gianni, Wilson e Pablo[/bold yellow]\n"
-            "Simula l'intera collaborazione senza chiamare le API di Gemini.",
+            f"[bold yellow]{t('demo_title')}[/bold yellow]\n"
+            f"{t('demo_subtitle')}",
             border_style="yellow",
             expand=False,
         )
@@ -220,7 +233,7 @@ def main() -> int:
     wilson = AgenteWilsonDemo(pausa_narrativa=pausa)
     pablo = AgentePabloDemo(pausa_narrativa=pausa)
 
-    console.print("\n[bold]I nostri protagonisti entrano in scena:[/bold]")
+    console.print(f"\n[bold]{t('intro')}[/bold]")
     gianni.presentati()
     wilson.presentati()
     pablo.presentati()
@@ -229,8 +242,8 @@ def main() -> int:
     storia_en = wilson.traduci_in_inglese(storia_it)
     percorso_html, percorso_pdf = pablo.crea_libro_illustrato(
         storie=[
-            ("Versione Italiana — scritta da Gianni", storia_it),
-            ("English Version — translated by Wilson", storia_en),
+            (t("italian_version"), storia_it),
+            (t("english_version"), storia_en),
         ],
         cartella_output=cartella_output,
         percorso_foto=percorso_foto,
@@ -240,10 +253,10 @@ def main() -> int:
     console.print()
     console.print(
         Panel(
-            "[bold green]Demo completata con successo![/bold green]\n\n"
-            f"• Libro PDF demo : [bold]{percorso_pdf.resolve()}[/bold]\n"
-            f"• Versione HTML  : [bold]{percorso_html.resolve()}[/bold]",
-            title="Fine della demo",
+            f"[bold green]{t('demo_completed')}[/bold green]\n\n"
+            f"• {t('demo_pdf')} : [bold]{percorso_pdf.resolve()}[/bold]\n"
+            f"• {t('html_path')} : [bold]{percorso_html.resolve()}[/bold]",
+            title=t("demo_end"),
             border_style="green",
             expand=False,
         )

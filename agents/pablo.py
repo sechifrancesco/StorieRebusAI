@@ -19,6 +19,7 @@ from google.genai import types
 from pydantic import BaseModel, Field
 
 from utils.icone import GestoreIcone
+from utils.i18n import t
 from utils.pdf_builder import SezioneLibro, VoceGlossario, costruisci_libro_html_e_pdf
 
 from .base import AgenteBase
@@ -92,7 +93,7 @@ class AgentePablo(AgenteBase):
     ) -> None:
         super().__init__(
             nome="Pablo",
-            ruolo="Illustratore di libri per bambini e impaginatore PDF",
+            ruolo=t("pablo_role"),
             colore="magenta",
             icona="🎨",
             client=client,
@@ -103,13 +104,13 @@ class AgentePablo(AgenteBase):
 
     def _analizza_oggetti(self, storia: Storia) -> TestoAnnotato:
         """Usa Gemini (Structured Output JSON) per sostituire i nomi comuni con {{chiave}}."""
-        etichetta_lingua = "italiano" if storia.lingua == "it" else "inglese"
+        etichetta_lingua = t("italian") if storia.lingua == "it" else t("english")
         self.racconta(
-            f"sta cercando con lente d'ingrandimento tutti i nomi comuni di oggetti nel testo {etichetta_lingua}..."
+            t("pablo_searching", lang=etichetta_lingua)
         )
 
         if self.client is None:
-            raise RuntimeError("Client Gemini non configurato per l'agente Pablo.")
+            raise RuntimeError(t("pablo_client_missing"))
 
         risposta = self.client.models.generate_content(
             model=self.modello,
@@ -140,7 +141,7 @@ class AgentePablo(AgenteBase):
         sia il file HTML didattico sia il PDF stampabile.
         """
         self.annuncia_inizio(
-            "sostituire i nomi comuni di oggetti con piccole immagini e impaginare il libro stampabile."
+            t("pablo_mission")
         )
 
         cartella_output = Path(cartella_output)
@@ -157,14 +158,14 @@ class AgentePablo(AgenteBase):
             annotato = self._analizza_oggetti(storia)
             nomi_trovati = ", ".join(o.etichetta for o in annotato.oggetti)
             self.racconta(
-                f"ha scovato {len(annotato.oggetti)} oggetti da illustrare ({nomi_trovati})!"
+                t("pablo_found", count=len(annotato.oggetti), names=nomi_trovati)
             )
 
             mappa_icone: Dict[str, Path] = {}
             glossario: List[VoceGlossario] = []
 
             self.racconta(
-                f"sta dipingendo con coraggio le figurine in modalità '{self.modalita_immagini}'..."
+                t("pablo_painting", mode=self.modalita_immagini)
             )
             for obj in annotato.oggetti:
                 chiave_norm = obj.chiave.lower().strip()
@@ -194,22 +195,18 @@ class AgentePablo(AgenteBase):
                 )
             )
 
-        self.racconta(
-            "sta impaginando con cura le pagine del libro illustrato in HTML e PDF stampabile..."
-        )
+        self.racconta(t("pablo_layout"))
         percorso_html, percorso_pdf = costruisci_libro_html_e_pdf(
             cartella_output=cartella_output,
             percorso_foto=percorso_foto,
             sezioni=sezioni,
         )
 
-        self.racconta(
-            f"ha firmato l'opera con il pennello! Inserite {totale_oggetti} figurine nel libro stampabile."
-        )
+        self.racconta(t("pablo_signed", count=totale_oggetti))
         self.annuncia_risultato(
-            "Libro Illustrato creato da Pablo",
-            f"PDF stampabile : [bold]{percorso_pdf}[/bold]\n"
-            f"HTML didattico : [bold]{percorso_html}[/bold]\n"
-            f"Figurine cache : {cartella_output / 'cache_icone'}",
+            t("pablo_result"),
+            f"{t('pablo_pdf')} : [bold]{percorso_pdf}[/bold]\n"
+            f"{t('pablo_html')} : [bold]{percorso_html}[/bold]\n"
+            f"{t('pablo_cache')} : {cartella_output / 'cache_icone'}",
         )
         return percorso_html, percorso_pdf

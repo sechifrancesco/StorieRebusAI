@@ -12,6 +12,8 @@ from typing import Optional
 from google import genai
 from google.genai import types
 
+from utils.i18n import t
+
 from .base import AgenteBase
 from .gianni import Storia, _separa_titolo_e_testo
 
@@ -43,7 +45,7 @@ class AgenteWilson(AgenteBase):
     ) -> None:
         super().__init__(
             nome="Wilson",
-            ruolo="Traduttore creativo italiano -> inglese",
+            ruolo=t("wilson_role"),
             colore="green",
             icona="🌍",
             client=client,
@@ -53,14 +55,14 @@ class AgenteWilson(AgenteBase):
 
     def traduci_in_inglese(self, storia_it: Storia) -> Storia:
         """Traduce in inglese la storia ricevuta in ingresso."""
-        self.annuncia_inizio("tradurre la favola in inglese preservandone la fantasia e il ritmo.")
-        self.racconta(f"ha ricevuto il racconto '{storia_it.titolo}' dall'agente Gianni...")
+        self.annuncia_inizio(t("wilson_mission"))
+        self.racconta(t("wilson_received", title=storia_it.titolo))
 
         if self.client is None:
-            raise RuntimeError("Client Gemini non configurato per l'agente Wilson.")
+            raise RuntimeError(t("wilson_client_missing"))
 
         self.racconta(
-            "sta eseguendo con coraggio la traduzione in inglese, scegliendo le parole più musicali..."
+            t("wilson_translating")
         )
 
         risposta = self.client.models.generate_content(
@@ -82,10 +84,10 @@ class AgenteWilson(AgenteBase):
         storia_en = Storia(titolo=titolo_en, testo=testo_en, lingua="en")
 
         self.racconta(
-            f"ha completato la traduzione con successo! Nuovo titolo: '{storia_en.titolo}'."
+            t("wilson_finished", title=storia_en.titolo)
         )
         self.annuncia_risultato(
-            f"Traduzione di Wilson ({storia_en.conteggio_parole} parole)",
+            t("wilson_result", count=storia_en.conteggio_parole),
             f"[bold]{storia_en.titolo}[/bold]\n\n{storia_en.testo}",
         )
         return storia_en
