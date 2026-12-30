@@ -33,6 +33,8 @@ from reportlab.platypus import (
     TableStyle,
 )
 
+from utils.i18n import t
+
 
 SEGNAPOSTO_RE = re.compile(r"\{\{\s*([^{}]+?)\s*\}\}")
 
@@ -147,8 +149,8 @@ def _genera_html(
         rel_foto = os.path.relpath(percorso_foto, start=cartella_html).replace("\\", "/")
         blocco_foto = f"""
         <figure class="copertina">
-          <img src="{rel_foto}" alt="Fotografia di partenza" />
-          <figcaption>La fotografia che ha ispirato la favola di Gianni</figcaption>
+          <img src="{rel_foto}" alt="{t('html_photo_alt')}" />
+          <figcaption>{t('html_photo_caption')}</figcaption>
         </figure>
         """
 
@@ -346,8 +348,8 @@ def _genera_pdf(
         rightMargin=2.0 * cm,
         topMargin=1.8 * cm,
         bottomMargin=1.8 * cm,
-        title="Il Libro Illustrato di Gianni, Wilson e Pablo",
-        author="Agenti Gemini (Gianni, Wilson, Pablo)",
+        title=t("pdf_title"),
+        author=t("pdf_author"),
     )
 
     stili = getSampleStyleSheet()
@@ -416,7 +418,7 @@ def _genera_pdf(
 
         elementi.append(
             Paragraph(
-                "Scritto da Gianni · Tradotto da Wilson · Illustrato da Pablo",
+                t("pdf_credit"),
                 stile_sottotitolo,
             )
         )
